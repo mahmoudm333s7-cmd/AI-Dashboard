@@ -1,0 +1,86 @@
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON
+from sqlalchemy.orm import relationship
+from datetime import datetime, timezone
+from app.core.database import Base
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    full_name = Column(String, nullable=True)
+    is_active = Column(Boolean, default=True)
+    encrypted_ai_api_key = Column(Text, nullable=True)
+
+    connections = relationship("SocialConnection", back_populates="user", cascade="all, delete-orphan")
+    metrics = relationship("PostMetric", back_populates="user", cascade="all, delete-orphan")
+    tokens = relationship("SocialToken", back_populates="user", cascade="all, delete-orphan")
+    chat_logs = relationship("AIChatLog", back_populates="user", cascade="all, delete-orphan")
+
+class SocialConnection(Base):
+    __tablename__ = "social_connections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    platform = Column(String, nullable=False)  # facebook, instagram, linkedin, youtube, gmail
+    account_name = Column(String, nullable=True)
+    account_avatar = Column(String, nullable=True)
+    access_token = Column(String, nullable=False)
+    refresh_token = Column(String, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    connected_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User", back_populates="connections")
+
+class PostMetric(Base):
+    __tablename__ = "posts_metrics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    platform = Column(String, nullable=False)  # facebook, instagram, linkedin, youtube
+    post_id = Column(String, nullable=False)
+    title = Column(String, nullable=True)
+    content_snippet = Column(Text, nullable=True)
+    views = Column(Integer, default=0)
+    likes = Column(Integer, default=0)
+    comments = Column(Integer, default=0)
+    shares = Column(Integer, default=0)
+    engagement_rate = Column(JSON, nullable=True) # detail metrics
+    sentiment = Column(String, default="neutral") # positive, neutral, negative
+    published_at = Column(DateTime, nullable=True)
+    synced_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User", back_populates="metrics")
+
+class AIMemory(Base):
+    __tablename__ = "ai_memories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key = Column(String, nullable=False)  # style, tone, audience, topics, custom
+    value = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+
+class SocialToken(Base):
+    __tablename__ = "social_tokens"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    platform = Column(String, nullable=False)  # facebook, instagram, linkedin, youtube, gmail
+    access_token = Column(String, nullable=False)
+    refresh_token = Column(String, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    user = relationship("User", back_populates="tokens")
+
+class AIChatLog(Base):
+    __tablename__ = "ai_chat_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    role = Column(String, nullable=False)   # "user" or "assistant"
+    content = Column(Text, nullable=False)
+
+    user = relationship("User", back_populates="chat_logs")
