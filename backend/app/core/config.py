@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     # =========================
     # SECURITY
     # =========================
-    SECRET_KEY: str
+    SECRET_KEY: str = "supersecretkey"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
 
@@ -24,10 +24,12 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379"
 
     # =========================
-    # OPENAI
+    # AI PROVIDERS
     # =========================
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4.1-mini"
+    GEMINI_API_KEY: str = ""
+    CLAUDE_API_KEY: str = ""
 
     # =========================
     # CORS

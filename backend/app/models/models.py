@@ -17,6 +17,7 @@ class User(Base):
     metrics = relationship("PostMetric", back_populates="user", cascade="all, delete-orphan")
     tokens = relationship("SocialToken", back_populates="user", cascade="all, delete-orphan")
     chat_logs = relationship("AIChatLog", back_populates="user", cascade="all, delete-orphan")
+    career_analyses = relationship("CareerAnalysis", back_populates="user", cascade="all, delete-orphan")
 
 class SocialConnection(Base):
     __tablename__ = "social_connections"
@@ -84,3 +85,15 @@ class AIChatLog(Base):
     content = Column(Text, nullable=False)
 
     user = relationship("User", back_populates="chat_logs")
+
+class CareerAnalysis(Base):
+    __tablename__ = "career_analyses"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    resume_filename = Column(String, nullable=True)
+    jd_title = Column(String, nullable=True)
+    ats_score = Column(Integer, default=0)
+    data = Column(JSON, nullable=False)
+
+    user = relationship("User", back_populates="career_analyses")

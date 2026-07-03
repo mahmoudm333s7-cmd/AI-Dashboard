@@ -5,3 +5,7 @@ __pycache__/
 .next/
 dist/
 build/
+*.db
+*.sqlite3
+*.log
+.DS_Store

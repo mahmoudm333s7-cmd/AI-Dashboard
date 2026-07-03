@@ -1,96 +1,80 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List, Any, Dict
+from pydantic import BaseModel, EmailStr
 from datetime import datetime
+from typing import List, Dict, Any, Optional
 
-# User Schemas
-class UserBase(BaseModel):
+class UserCreate(BaseModel):
     email: EmailStr
-    full_name: Optional[str] = None
+    password: str
+    full_name: str | None = None
 
-class UserCreate(UserBase):
-    password: str = Field(..., min_length=6)
-
-class UserOut(UserBase):
+class UserOut(BaseModel):
     id: int
-    is_active: bool
-    created_at: datetime
-
+    email: EmailStr
+    full_name: str | None = None
+    is_active: bool = True
     class Config:
         from_attributes = True
 
-# Token Schemas
 class Token(BaseModel):
     access_token: str
     token_type: str
 
-class TokenData(BaseModel):
-    user_id: Optional[str] = None
-
-# Social Connection Schemas
-class SocialConnectionCreate(BaseModel):
-    platform: str
-    access_token: str
-    refresh_token: Optional[str] = None
-    expires_at: Optional[datetime] = None
-
-class SocialConnectionOut(BaseModel):
-    id: int
-    platform: str
-    account_name: Optional[str] = None
-    account_avatar: Optional[str] = None
-    connected_at: datetime
-
-    class Config:
-        from_attributes = True
-
-# Post Metric Schemas
-class PostMetricOut(BaseModel):
-    id: int
-    platform: str
-    post_id: str
-    title: Optional[str] = None
-    content_snippet: Optional[str] = None
-    views: int
-    likes: int
-    comments: int
-    shares: int
-    sentiment: str
-    published_at: Optional[datetime] = None
-    synced_at: datetime
-
-    class Config:
-        from_attributes = True
-
-# AI Memory Schemas
-class AIMemoryUpdate(BaseModel):
-    key: str
-    value: str
-
-class AIMemoryOut(BaseModel):
-    id: int
-    key: str
-    value: str
-    updated_at: datetime
-
-    class Config:
-        from_attributes = True
-
-# AI Service Request/Response Schemas
 class ContentGenerationRequest(BaseModel):
     platform: str
     topic: str
-    tone: Optional[str] = "professional"
-    keywords: Optional[List[str]] = []
+    tone: Optional[str] = None
+    keywords: List[str] = []
     additional_guidelines: Optional[str] = None
 
 class ContentGenerationResponse(BaseModel):
     generated_text: str
-    key_ideas: List[str]
-    hashtags: List[str]
+    key_ideas: List[str] = []
+    hashtags: List[str] = []
 
 class AnalyticsInsightResponse(BaseModel):
     why_successful: str
     why_failed: str
     what_to_publish_next: str
-    suggested_hashtags: List[str]
+    suggested_hashtags: List[str] = []
     optimal_posting_time: str
+
+class AIMemoryOut(BaseModel):
+    id: int
+    user_id: int
+    key: str
+    value: str
+    updated_at: datetime
+    class Config:
+        from_attributes = True
+
+class AIMemoryUpdate(BaseModel):
+    key: str
+    value: str
+
+class SocialConnectionOut(BaseModel):
+    id: int
+    user_id: int
+    platform: str
+    account_name: Optional[str] = None
+    account_avatar: Optional[str] = None
+    connected_at: datetime
+    class Config:
+        from_attributes = True
+
+class PostMetricOut(BaseModel):
+    id: int
+    user_id: int
+    platform: str
+    post_id: str
+    title: Optional[str] = None
+    content_snippet: Optional[str] = None
+    views: int = 0
+    likes: int = 0
+    comments: int = 0
+    shares: int = 0
+    sentiment: str = "neutral"
+    published_at: Optional[datetime] = None
+    synced_at: datetime
+    class Config:
+        from_attributes = True
+
