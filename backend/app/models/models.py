@@ -112,17 +112,28 @@ class YouTubeOAuthConnection(Base):
     platform = Column(String(32), nullable=False, default="youtube")
     external_account_id = Column(String(128), nullable=False, index=True)
     account_name = Column(String(255), nullable=True)
-    channel_created_at = Column(DateTime(timezone=True), nullable=True)
     account_avatar = Column(Text, nullable=True)
     access_token_encrypted = Column(Text, nullable=False)
     refresh_token_encrypted = Column(Text, nullable=True)
     token_expires_at = Column(DateTime(timezone=True), nullable=True)
-    last_synced_at = Column(DateTime(timezone=True), nullable=True)
     granted_scopes = Column(Text, nullable=False, default="")
     status = Column(String(32), nullable=False, default="active")
     connected_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
+
+
+
+
+class YouTubeChannelMetadata(Base):
+    __tablename__ = "youtube_channel_metadata"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    channel_created_at = Column(DateTime(timezone=True), nullable=True)
+    last_synced_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
 class YouTubeDailyAnalytics(Base):
