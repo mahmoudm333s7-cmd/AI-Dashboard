@@ -224,7 +224,7 @@ export async function syncYouTubeAnalytics(
   endDate: string,
 ): Promise<{ status: string; daily_rows_upserted: number; video_rows_upserted: number }> {
   const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
-  return apiRequest(
+  return apiRequest<{ status: string; daily_rows_upserted: number; video_rows_upserted: number }>(
     `/youtube/analytics/${connectionId}/sync?${query.toString()}`,
     { method: "POST" },
   );
@@ -247,7 +247,7 @@ export function getYouTubeTopVideos(
   endDate: string,
 ): Promise<{ count: number; videos: YouTubeTopVideo[] }> {
   const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
-  return apiRequest(
+  return apiRequest<{ count: number; videos: YouTubeTopVideo[] }>(
     `/youtube/analytics/${connectionId}/top-videos?${query.toString()}`,
   );
 }
