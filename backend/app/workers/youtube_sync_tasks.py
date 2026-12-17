@@ -32,9 +32,6 @@ LOCK_TTL_SECONDS = 2 * 60 * 60
 LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
 
 
-def _sync_connection(connection_id: int) -> dict[str, object]:
-    return asyncio.run(_sync_connection_async(connection_id))
-
 
 async def _sync_connection_async(connection_id: int) -> dict[str, object]:
     today = datetime.now(timezone.utc).date()
@@ -76,8 +73,7 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
         if start_date > end_date:
             return {"connection_id": connection_id, "status": "no_reportable_range"}
 
-        # Each job is deliberately bounded; older history is progressively
-        # backfilled by subsequent scheduled runs rather than one huge request.
+        # Each scheduled run is deliberately bounded to avoid long-running provider jobs.
         max_days = max(1, min(settings.YOUTUBE_SYNC_MAX_WINDOW_DAYS, 365))
         start_date = max(start_date, end_date - timedelta(days=max_days - 1))
 
