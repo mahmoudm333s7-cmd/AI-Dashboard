@@ -157,6 +157,7 @@ export interface YouTubeOAuthConnection {
   granted_scopes: string[];
   connected_at: string;
   token_expires_at: string | null;
+  channel_created_at: string | null;
   last_synced_at: string | null;
 }
 
