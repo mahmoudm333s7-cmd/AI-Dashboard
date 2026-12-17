@@ -9,9 +9,9 @@ A bilingual (Arabic/English), RTL-first dashboard for creators. The current inte
 | 0–1 | Repo audit, cleanup, explicit demo mode and CI | Done |
 | 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; awaiting review |
 | 3 | YouTube Data API v3 public channel/video integration | Implementation in review |
-| 4 | Statistical engine and analytics foundation | Implemented on this branch; review pending |
-| 5 | OAuth account linking and encrypted token lifecycle | Planned |
-| 6 | Historical analytics ingestion and growth dashboards | Planned |
+| 4 | Provider ingestion and historical analytics storage | Planned |
+| 5 | Statistical engine and tests | Implemented on PR #5; review pending |
+| 6 | Growth dashboards and date-range analytics | Planned |
 | 7 | AI insights, privacy controls and production launch | Planned |
 
 ## What Phase 3 currently provides
