@@ -179,3 +179,20 @@ class YouTubeSyncRun(Base):
     error_code = Column(String(64), nullable=True)
     started_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+
+class YouTubeAIInsight(Base):
+    __tablename__ = "youtube_ai_insights"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    period_start = Column(Date, nullable=False)
+    period_end = Column(Date, nullable=False)
+    provider = Column(String(32), nullable=False, default="gemini")
+    model_name = Column(String(128), nullable=False)
+    prompt_version = Column(String(32), nullable=False, default="youtube-analytics-v1")
+    source_facts = Column(JSON, nullable=False)
+    insight_payload = Column(JSON, nullable=False)
+    generated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
