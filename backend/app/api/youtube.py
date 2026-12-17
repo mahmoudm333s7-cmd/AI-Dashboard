@@ -1,0 +1,21 @@
+"""Public, read-only YouTube channel endpoints."""
+from fastapi import APIRouter, Query
+
+from app.services.youtube_service import get_channel, get_channel_videos
+
+router = APIRouter(prefix="/youtube", tags=["YouTube Public Data"])
+
+
+@router.get("/channel")
+async def read_channel(handle: str = Query(..., min_length=3, max_length=40)):
+    """Resolve a public channel handle or channel ID and return public counters."""
+    return await get_channel(handle)
+
+
+@router.get("/videos")
+async def read_channel_videos(
+    channel_id: str = Query(..., min_length=24, max_length=24),
+    limit: int = Query(10, ge=1, le=50),
+):
+    """Return recent public uploads and public counters for a channel."""
+    return await get_channel_videos(channel_id, limit)
