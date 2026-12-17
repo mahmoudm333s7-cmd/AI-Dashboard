@@ -83,7 +83,7 @@ async def test_query_report_paginates_daily_rows(monkeypatch):
             return FakeResponse([["2026-01-03", 30]])
 
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
-    rows = await _query_report("test-token", {
+    rows = await _query_report("test-token", "channel-test", {
         "startDate": "2026-01-01",
         "endDate": "2026-01-03",
         "metrics": "views",
@@ -128,6 +128,7 @@ async def test_query_report_can_limit_to_single_top_video_page(monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
     rows = await _query_report(
         "test-token",
+        "channel-test",
         {"startDate": "2026-01-01", "endDate": "2026-01-31", "metrics": "views", "maxResults": 2},
         paginate=False,
     )
