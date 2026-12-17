@@ -92,6 +92,7 @@ class YouTubeOAuthState(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     state_hash = Column(String(64), nullable=False, unique=True, index=True)
+    code_verifier_encrypted = Column(Text, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     consumed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
