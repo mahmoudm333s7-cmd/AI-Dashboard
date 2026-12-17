@@ -37,6 +37,7 @@ function defaultStartForChannel(channelCreatedAt: string | null, endDate: string
   maxStart.setDate(maxStart.getDate() - 364);
   const boundedStart = dateInputValue(maxStart);
   const createdDate = channelCreatedAt?.slice(0, 10);
+  if (createdDate && createdDate > endDate) return endDate;
   return createdDate && createdDate > boundedStart ? createdDate : boundedStart;
 }
 type Platform = (typeof PLATFORMS)[number];
