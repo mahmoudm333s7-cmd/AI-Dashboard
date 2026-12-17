@@ -12,7 +12,7 @@ A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube c
 | 4 | Persistent YouTube Analytics ingestion and historical storage | Implemented on PR #7; review pending |
 | 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
 | 6 | Growth dashboards and date-range analytics | Planned |
-| 7 | AI insights, privacy controls and production launch | Planned |
+| 7 | Opt-in AI insights and launch controls | Implemented in part on PR #8; review pending |
 
 All pull requests remain subject to review. No feature branch should be merged into `main` without explicit approval.
 
@@ -111,6 +111,8 @@ The video limit is constrained to 1–50. Upload retrieval uses `channels.list`,
 - `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — ranks videos within the exact stored period.
 - `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, trimmed average, outliers and Public Engagement Rate over the returned video sample.
 - `GET /api/v1/youtube/analytics/{connection_id}/sync-runs` — sync history and status.
+- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — retrieve a previously generated insight without making an AI call.
+- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — explicitly request an AI narrative grounded in stored metrics.
 
 Daily YouTube Analytics reports use Pacific Time. The API stores that timezone with each daily record. Monthly summaries expose reported-day coverage; missing dates are not filled with zeros. Video statistics describe up to the top 50 videos returned for the selected period, not necessarily every video ever uploaded.
 
@@ -138,6 +140,11 @@ npm run dev                        # http://localhost:3000
 
 Open `http://localhost:3000/register` to create a user, then visit `/integrations` to link a YouTube channel.
 
+
+
+### Optional AI insights
+The analytics page can generate a Gemini narrative only after the user explicitly clicks **Generate AI insight**. Merely opening the dashboard or loading a saved insight never calls the AI provider. The server sends a compact metrics-only fact set, stores the returned insight and source facts, and enforces a maximum of three generated insights per user in 24 hours. Configure `GEMINI_API_KEY` server-side to enable this feature. The AI is not allowed to invent posting times or hashtags when the report does not contain those inputs; those fields are forced to unavailable/empty. Provider usage may incur cost.
+
 ## Data freshness, quota and historical limitations
 
 The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. YouTube Analytics reports are not real-time and commonly lag by 48–72 hours; the manual sync UI defaults its end date to three days ago. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
@@ -152,7 +159,8 @@ YouTube daily/monthly analytics use provider-defined reporting dates and timezon
 - Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
 - Add scheduled ingestion, automatic multi-year backfill, and migration tooling. Manual sync and growth charts are implemented but still need provider-credential testing.
 - Complete Google OAuth verification and review each provider's developer policies.
-- Keep AI calls opt-in and disclose any provider costs.
+- AI insights are opt-in only, require a server-side GEMINI_API_KEY, and are limited to three requests per user per 24 hours. Disclose provider usage/cost before the user clicks Generate.
+- Add full API rate limiting, sync locks, and audit coverage before public launch.
 
 ## Platform data policy
 
