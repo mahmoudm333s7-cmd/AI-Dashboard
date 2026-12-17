@@ -21,7 +21,10 @@ export class ApiError extends Error {
   get isNetworkError(): boolean { return this.status === null; }
 }
 
-export function getAuthToken(): string | null { return null; }
+export function getAuthToken(): string | null {
+  if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
+  return null;
+}
 export function setAuthToken(_token: string): void {
   if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
 }
