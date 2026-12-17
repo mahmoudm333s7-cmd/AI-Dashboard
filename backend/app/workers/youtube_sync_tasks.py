@@ -1,0 +1,197 @@
+"""Scheduled, idempotent YouTube owner-analytics synchronization.
+
+Redis SET NX locks prevent overlapping runs for the same connection across
+multiple Celery workers. Only active owner-consented connections with refresh
+credentials are eligible for unattended synchronization.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import date, datetime, timedelta, timezone
+
+import redis
+from celery import shared_task
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
+from app.models.models import (
+    YouTubeChannelMetadata,
+    YouTubeOAuthConnection,
+    YouTubeSyncRun,
+)
+from app.services.youtube_analytics_service import (
+    ReauthorizationRequired,
+    sync_youtube_reports,
+)
+from app.services.youtube_oauth_service import OAuthProviderError
+
+logger = logging.getLogger(__name__)
+LOCK_TTL_SECONDS = 30 * 60
+LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
+
+
+def _sync_connection(connection_id: int) -> dict[str, object]:
+    return asyncio.run(_sync_connection_async(connection_id))
+
+
+async def _sync_connection_async(connection_id: int) -> dict[str, object]:
+    today = datetime.now(timezone.utc).date()
+    # YouTube Analytics reports can lag. Re-fetch a small overlap on every run.
+    end_date = today - timedelta(days=3)
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(YouTubeOAuthConnection).where(
+                YouTubeOAuthConnection.id == connection_id,
+                YouTubeOAuthConnection.platform == "youtube",
+                YouTubeOAuthConnection.status == "active",
+                YouTubeOAuthConnection.refresh_token_encrypted.is_not(None),
+            )
+        )
+        connection = result.scalars().first()
+        if connection is None:
+            return {"connection_id": connection_id, "status": "skipped"}
+
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.connection_id == connection.id,
+                YouTubeChannelMetadata.user_id == connection.user_id,
+            )
+        )
+        metadata = metadata_result.scalars().first()
+        if metadata and metadata.last_synced_at:
+            last_sync = metadata.last_synced_at
+            if last_sync.tzinfo is None:
+                last_sync = last_sync.replace(tzinfo=timezone.utc)
+            start_date = max(date.min, last_sync.date() - timedelta(days=2))
+        else:
+            start_date = end_date - timedelta(days=max(1, min(settings.YOUTUBE_SYNC_INITIAL_LOOKBACK_DAYS, 365)) - 1)
+
+        if metadata and metadata.channel_created_at:
+            created_at = metadata.channel_created_at
+            if created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=timezone.utc)
+            start_date = max(start_date, created_at.date())
+        if start_date > end_date:
+            return {"connection_id": connection_id, "status": "no_reportable_range"}
+
+        # Each job is deliberately bounded; older history is progressively
+        # backfilled by subsequent scheduled runs rather than one huge request.
+        max_days = max(1, min(settings.YOUTUBE_SYNC_MAX_WINDOW_DAYS, 365))
+        start_date = max(start_date, end_date - timedelta(days=max_days - 1))
+
+        run = YouTubeSyncRun(
+            user_id=connection.user_id,
+            connection_id=connection.id,
+            requested_start_date=start_date,
+            requested_end_date=end_date,
+            status="running",
+        )
+        db.add(run)
+        await db.commit()
+        await db.refresh(run)
+        try:
+            daily_count, video_count = await sync_youtube_reports(
+                db, connection, start_date=start_date, end_date=end_date
+            )
+            completed = datetime.now(timezone.utc)
+            run.status = "completed"
+            run.daily_rows_upserted = daily_count
+            run.video_rows_upserted = video_count
+            run.completed_at = completed
+            if metadata is None:
+                metadata = YouTubeChannelMetadata(
+                    user_id=connection.user_id,
+                    connection_id=connection.id,
+                )
+                db.add(metadata)
+            metadata.last_synced_at = completed
+            await db.commit()
+            return {
+                "connection_id": connection_id,
+                "status": "completed",
+                "daily_rows": daily_count,
+                "video_rows": video_count,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+            }
+        except ReauthorizationRequired:
+            await db.rollback()
+            connection = await db.get(YouTubeOAuthConnection, connection_id)
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if connection:
+                connection.status = "reauthorization_required"
+            if failed_run:
+                failed_run.status = "reauthorization_required"
+                failed_run.error_code = "reauthorization_required"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            return {"connection_id": connection_id, "status": "reauthorization_required"}
+        except OAuthProviderError:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if failed_run:
+                failed_run.status = "failed"
+                failed_run.error_code = "provider_error"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            logger.warning("YouTube provider sync failed for connection_id=%s", connection_id)
+            return {"connection_id": connection_id, "status": "provider_error"}
+        except Exception:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if failed_run:
+                failed_run.status = "failed"
+                failed_run.error_code = "internal_error"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            logger.exception("Unexpected scheduled YouTube sync failure for connection_id=%s", connection_id)
+            return {"connection_id": connection_id, "status": "failed"}
+
+
+@shared_task(
+    bind=True,
+    name="app.workers.youtube_sync_tasks.sync_all_youtube_channels",
+    autoretry_for=(redis.RedisError,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 3},
+)
+def sync_all_youtube_channels(self) -> dict[str, object]:
+    """Discover eligible connections and sync each under a distributed lock."""
+    client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=5)
+    results: list[dict[str, object]] = []
+    try:
+        async def get_connection_ids() -> list[int]:
+            async with AsyncSessionLocal() as db:
+                rows = await db.execute(
+                    select(YouTubeOAuthConnection.id).where(
+                        YouTubeOAuthConnection.platform == "youtube",
+                        YouTubeOAuthConnection.status == "active",
+                        YouTubeOAuthConnection.refresh_token_encrypted.is_not(None),
+                    ).order_by(YouTubeOAuthConnection.id.asc())
+                )
+                return list(rows.scalars().all())
+
+        connection_ids = asyncio.run(get_connection_ids())
+        for connection_id in connection_ids:
+            key = f"{LOCK_PREFIX}{connection_id}"
+            lock_token = self.request.id or str(datetime.now(timezone.utc).timestamp())
+            acquired = client.set(key, lock_token, nx=True, ex=LOCK_TTL_SECONDS)
+            if not acquired:
+                results.append({"connection_id": connection_id, "status": "already_running"})
+                continue
+            try:
+                results.append(_sync_connection(connection_id))
+            finally:
+                # Compare-and-delete avoids releasing a lock acquired by another task
+                # if the TTL elapsed and the key was subsequently replaced.
+                client.eval(
+                    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                    1,
+                    key,
+                    lock_token,
+                )
+        return {"processed": len(connection_ids), "results": results}
+    finally:
+        client.close()
