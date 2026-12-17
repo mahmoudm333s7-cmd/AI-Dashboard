@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, ai, social, youtube, youtube_oauth
+from app.api import auth, ai, social, youtube, youtube_oauth, youtube_analytics
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models.models import (
@@ -13,6 +13,9 @@ from app.models.models import (
     AIChatLog,
     YouTubeOAuthState,
     YouTubeOAuthConnection,
+    YouTubeDailyAnalytics,
+    YouTubeVideoPeriodMetric,
+    YouTubeSyncRun,
 )
 
 app = FastAPI(title="AI Dashboard API", version="0.2.0")
@@ -39,6 +42,7 @@ app.include_router(ai.router, prefix="/api/v1")
 app.include_router(social.router, prefix="/api/v1")
 app.include_router(youtube.router, prefix="/api/v1")
 app.include_router(youtube_oauth.router, prefix="/api/v1")
+app.include_router(youtube_analytics.router, prefix="/api/v1")
 
 
 @app.get("/")
