@@ -368,8 +368,8 @@ export default function AnalyticsPage() {
                     </div>
                     <p className="text-[10px] text-zinc-500">
                       {isArabic
-                        ? "هذا صافي التغير منذ أقدم يوم محفوظ، وليس إجمالي عدد المشتركين. يتوقف الخط عند فجوات بيانات المشتركين."
-                        : "This is net change since the earliest stored day, not the channel's total subscriber count. The line stops at subscriber-data gaps."}
+                        ? "هذا صافي التغير منذ أول يوم في الفترة المحددة، وليس إجمالي عدد المشتركين. يتوقف الخط عند فجوات بيانات المشتركين."
+                        : "This is net change since the first date in the selected range, not the channel's total subscriber count. The line stops at subscriber-data gaps."}
                     </p>
                   </div>
                 </div>
@@ -456,8 +456,8 @@ export default function AnalyticsPage() {
             </div>
             <p className="text-[10px] text-zinc-500">
               {isArabic
-                ? `الفترة المعروضة حسب توقيت التقارير: ${growth.report_timezone}. أقدم تاريخ محفوظ: ${growth.earliest_available_date ?? "—"}.`
-                : `Provider report timezone: ${growth.report_timezone}. Earliest stored date: ${growth.earliest_available_date ?? "—"}.`}
+                ? `الفترة المعروضة حسب توقيت التقارير: ${growth.report_timezone}. أقدم تاريخ متاح في الفترة: ${growth.earliest_available_date ?? "—"}.`
+                : `Provider report timezone: ${growth.report_timezone}. Earliest available date in range: ${growth.earliest_available_date ?? "—"}.`}
             </p>
           </>
         )}
