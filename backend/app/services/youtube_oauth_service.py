@@ -1,0 +1,122 @@
+"""Server-side YouTube OAuth helpers.
+
+Secrets and bearer tokens are never returned to the browser or written to logs.
+"""
+from __future__ import annotations
+
+from typing import Any
+import httpx
+from cryptography.fernet import Fernet, InvalidToken
+
+from app.core.config import settings
+
+GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+GOOGLE_REVOCATION_ENDPOINT = "https://oauth2.googleapis.com/revoke"
+YOUTUBE_CHANNELS_ENDPOINT = "https://www.googleapis.com/youtube/v3/channels"
+
+YOUTUBE_OAUTH_SCOPES = (
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
+)
+
+
+class OAuthProviderError(Exception):
+    """A safe, non-sensitive provider integration failure."""
+
+
+def oauth_is_configured() -> bool:
+    return all((
+        settings.GOOGLE_OAUTH_CLIENT_ID,
+        settings.GOOGLE_OAUTH_CLIENT_SECRET,
+        settings.GOOGLE_OAUTH_REDIRECT_URI,
+        settings.OAUTH_TOKEN_ENCRYPTION_KEY,
+    ))
+
+
+def _fernet() -> Fernet:
+    key = settings.OAUTH_TOKEN_ENCRYPTION_KEY
+    if not key:
+        raise RuntimeError("OAuth token encryption is not configured.")
+    try:
+        return Fernet(key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError) as exc:
+        raise RuntimeError("OAuth token encryption key is invalid.") from exc
+
+
+def encrypt_token(value: str) -> str:
+    if not value:
+        raise ValueError("Cannot encrypt an empty OAuth token.")
+    return _fernet().encrypt(value.encode("utf-8")).decode("ascii")
+
+
+def decrypt_token(value: str) -> str:
+    try:
+        return _fernet().decrypt(value.encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeEncodeError) as exc:
+        raise ValueError("Stored OAuth credential could not be decrypted.") from exc
+
+
+def build_authorization_url(state: str) -> str:
+    from urllib.parse import urlencode
+
+    params = {
+        "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+        "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
+        "response_type": "code",
+        "scope": " ".join(YOUTUBE_OAUTH_SCOPES),
+        "access_type": "offline",
+        "include_granted_scopes": "true",
+        "prompt": "select_account",
+        "state": state,
+    }
+    return f"{GOOGLE_AUTHORIZATION_ENDPOINT}?{urlencode(params)}"
+
+
+async def exchange_authorization_code(code: str) -> dict[str, Any]:
+    data = {
+        "code": code,
+        "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+        "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET,
+        "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
+        "grant_type": "authorization_code",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(GOOGLE_TOKEN_ENDPOINT, data=data)
+        if response.status_code != 200:
+            raise OAuthProviderError("Google token exchange was rejected.")
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise OAuthProviderError("Google token exchange is temporarily unavailable.") from exc
+    if not payload.get("access_token"):
+        raise OAuthProviderError("Google did not return an access token.")
+    return payload
+
+
+async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(
+                YOUTUBE_CHANNELS_ENDPOINT,
+                params={"part": "id,snippet", "mine": "true", "maxResults": 50},
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+        if response.status_code != 200:
+            raise OAuthProviderError("YouTube could not confirm the authorized channel.")
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise OAuthProviderError("YouTube channel lookup is temporarily unavailable.") from exc
+    items = payload.get("items", [])
+    if not isinstance(items, list):
+        raise OAuthProviderError("YouTube returned an unexpected channel response.")
+    return [item for item in items if item.get("id") and item.get("snippet")]
+
+
+async def revoke_google_token(token: str) -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(GOOGLE_REVOCATION_ENDPOINT, data={"token": token})
+        return response.status_code == 200
+    except httpx.HTTPError:
+        return False
