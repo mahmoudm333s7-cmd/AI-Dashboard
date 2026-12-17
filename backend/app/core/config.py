@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     YOUTUBE_CACHE_TTL_SECONDS: int = 600
 
     # =========================
+    # YOUTUBE OWNER OAUTH
+    # =========================
+    GOOGLE_OAUTH_CLIENT_ID: str = ""
+    GOOGLE_OAUTH_CLIENT_SECRET: str = ""
+    GOOGLE_OAUTH_REDIRECT_URI: str = "http://localhost:8000/api/v1/oauth/youtube/callback"
+    OAUTH_TOKEN_ENCRYPTION_KEY: str = ""
+    FRONTEND_BASE_URL: str = "http://localhost:3000"
+
+    # =========================
     # CORS
     # =========================
     BACKEND_CORS_ORIGINS: List[str] = [
