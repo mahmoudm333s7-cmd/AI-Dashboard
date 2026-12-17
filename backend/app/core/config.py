@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
     COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"
 
     # =========================
     # DATABASE
