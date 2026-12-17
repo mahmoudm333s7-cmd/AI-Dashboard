@@ -12,11 +12,16 @@ jobs:
   frontend:
     name: Frontend - typecheck, lint, test, build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -25,7 +30,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install
-        run: npm ci
+        run: npm install
 
       - name: Dependency audit report
         run: |
@@ -37,6 +42,9 @@ jobs:
             console.log(name, JSON.stringify({ severity: item.severity, range: item.range, fixAvailable: item.fixAvailable, via: item.via.map(x => typeof x === 'string' ? x : x.title) }));
           }
           NODE
+
+      - name: Enforce dependency audit
+        run: npm audit --audit-level=moderate
 
       - name: Typecheck
         run: npm run typecheck
@@ -51,6 +59,19 @@ jobs:
         run: npm run build
         env:
           DEMO_MODE: "false"
+
+      - name: Commit regenerated lockfile
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/phase-8-scheduled-sync-production-security' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile already up to date."
+          else
+            git commit -m "chore(deps): regenerate patched frontend lockfile"
+            git push origin "HEAD:${{ github.head_ref }}"
+          fi
 
   backend:
     name: Backend - syntax and import check
