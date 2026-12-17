@@ -9,7 +9,6 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { Linkedin, Youtube, Instagram, Facebook } from "@/components/BrandIcons";
 import {
   ApiError,
-  getAuthToken,
   getYouTubeGrowth,
   getYouTubeTopVideos,
   getYouTubeVideoStatistics,
@@ -103,7 +102,6 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!getAuthToken()) return;
     listYouTubeOAuthConnections()
       .then((items) => {
         if (!cancelled) {
