@@ -217,10 +217,13 @@ def test_youtube_oauth_authorization_url_uses_minimal_readonly_scopes_and_pkce(
 def test_youtube_owner_analytics_endpoints_require_auth(client):
     assert client.post("/api/v1/youtube/analytics/1/sync").status_code == 401
     assert client.get("/api/v1/youtube/analytics/1/growth").status_code == 401
+    assert client.get("/api/v1/youtube/analytics/1/statistics?start_date=2026-01-01&end_date=2026-01-31").status_code == 401
 
 
 def test_youtube_owner_analytics_endpoints_scope_connection_to_current_user(client, auth_headers):
     response = client.get("/api/v1/youtube/analytics/999999/growth", headers=auth_headers)
     assert response.status_code == 404
     response = client.post("/api/v1/youtube/analytics/999999/sync", headers=auth_headers)
+    assert response.status_code == 404
+    response = client.get("/api/v1/youtube/analytics/999999/statistics?start_date=2026-01-01&end_date=2026-01-31", headers=auth_headers)
     assert response.status_code == 404
