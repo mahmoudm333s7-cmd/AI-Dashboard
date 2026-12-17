@@ -21,6 +21,8 @@ export class ApiError extends Error {
   get isNetworkError(): boolean { return this.status === null; }
 }
 
+let csrfTokenCache: string | null = null;
+
 export function getAuthToken(): string | null {
   if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
   return null;
@@ -29,6 +31,7 @@ export function setAuthToken(_token: string): void {
   if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
 }
 export function clearAuthToken(): void {
+  csrfTokenCache = null;
   if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
 }
 
@@ -36,6 +39,24 @@ function readCsrfCookie(): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function resolveCsrfToken(): Promise<string | null> {
+  if (csrfTokenCache) return csrfTokenCache;
+  const readableCookie = readCsrfCookie();
+  if (readableCookie) {
+    csrfTokenCache = readableCookie;
+    return readableCookie;
+  }
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/csrf`, { credentials: "include" });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { csrf_token?: string | null };
+    csrfTokenCache = payload.csrf_token ?? null;
+    return csrfTokenCache;
+  } catch {
+    return null;
+  }
 }
 
 function errorMessageFor(status: number, detail?: string): string {
@@ -50,8 +71,8 @@ export async function apiRequest<T = unknown>(endpoint: string, options: Request
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  const csrf = readCsrfCookie();
-  if (csrf && !["GET", "HEAD", "OPTIONS"].includes(method)) headers.set("X-CSRF-Token", csrf);
+  const csrf = !["GET", "HEAD", "OPTIONS"].includes(method) ? await resolveCsrfToken() : null;
+  if (csrf) headers.set("X-CSRF-Token", csrf);
 
   let response: Response;
   try {
@@ -72,7 +93,11 @@ export async function apiRequest<T = unknown>(endpoint: string, options: Request
     } catch { /* Non-JSON error body. */ }
     throw new ApiError(errorMessageFor(response.status, detail), { status: response.status, endpoint, detail });
   }
-  return (await response.json()) as T;
+  const payload = (await response.json()) as T & { csrf_token?: string };
+  if (payload && typeof payload === "object" && typeof payload.csrf_token === "string") {
+    csrfTokenCache = payload.csrf_token;
+  }
+  return payload;
 }
 
 export interface YouTubeOAuthConnection {
