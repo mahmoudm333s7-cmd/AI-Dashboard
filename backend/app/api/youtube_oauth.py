@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.models import User, YouTubeOAuthConnection, YouTubeOAuthState
+from app.models.models import User, YouTubeOAuthConnection, YouTubeOAuthState, YouTubeChannelMetadata
 from app.services.youtube_oauth_service import (
     OAuthProviderError,
     build_authorization_url,
@@ -183,7 +183,6 @@ async def youtube_oauth_callback(
                 platform="youtube",
                 external_account_id=channel_id,
                 account_name=snippet.get("title", "YouTube channel"),
-                channel_created_at=channel_created_at,
                 account_avatar=thumbnail,
                 access_token_encrypted=encrypt_token(access_token),
                 refresh_token_encrypted=encrypted_refresh,
@@ -194,7 +193,6 @@ async def youtube_oauth_callback(
             db.add(connection)
         else:
             connection.account_name = snippet.get("title", connection.account_name)
-            connection.channel_created_at = channel_created_at or connection.channel_created_at
             connection.account_avatar = thumbnail or connection.account_avatar
             connection.access_token_encrypted = encrypt_token(access_token)
             if encrypted_refresh:
@@ -204,6 +202,22 @@ async def youtube_oauth_callback(
             connection.status = (
                 "active" if connection.refresh_token_encrypted else "limited_session"
             )
+        await db.flush()
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.connection_id == connection.id,
+                YouTubeChannelMetadata.user_id == owner.id,
+            )
+        )
+        channel_metadata = metadata_result.scalars().first()
+        if channel_metadata is None:
+            db.add(YouTubeChannelMetadata(
+                user_id=owner.id,
+                connection_id=connection.id,
+                channel_created_at=channel_created_at,
+            ))
+        elif channel_created_at is not None:
+            channel_metadata.channel_created_at = channel_created_at
         saved += 1
 
     await db.commit()
@@ -223,6 +237,20 @@ async def list_youtube_connections(
         )
         .order_by(YouTubeOAuthConnection.connected_at.desc())
     )
+    connections = result.scalars().all()
+    connection_ids = [item.id for item in connections]
+    metadata_by_connection = {}
+    if connection_ids:
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.user_id == current_user.id,
+                YouTubeChannelMetadata.connection_id.in_(connection_ids),
+            )
+        )
+        metadata_by_connection = {
+            item.connection_id: item for item in metadata_result.scalars().all()
+        }
+
     return [
         {
             "id": item.id,
@@ -230,15 +258,15 @@ async def list_youtube_connections(
             "external_account_id": item.external_account_id,
             "account_name": item.account_name,
             "account_avatar": item.account_avatar,
-            "channel_created_at": item.channel_created_at,
+            "channel_created_at": metadata_by_connection.get(item.id).channel_created_at if item.id in metadata_by_connection else None,
             "status": item.status,
             "has_refresh_token": bool(item.refresh_token_encrypted),
             "granted_scopes": item.granted_scopes.split() if item.granted_scopes else [],
             "connected_at": item.connected_at,
             "token_expires_at": item.token_expires_at,
-            "last_synced_at": item.last_synced_at,
+            "last_synced_at": metadata_by_connection.get(item.id).last_synced_at if item.id in metadata_by_connection else None,
         }
-        for item in result.scalars().all()
+        for item in connections
     ]
 
 
