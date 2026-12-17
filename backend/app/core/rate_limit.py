@@ -41,12 +41,14 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         if policy is None:
             return await call_next(request)
         limit, window = policy
-        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        client_ip = forwarded or (request.client.host if request.client else "unknown")
+        # Do not trust arbitrary X-Forwarded-For headers; configure trusted proxy
+        # handling at the ASGI server/load balancer when deploying behind a proxy.
+        client_ip = request.client.host if request.client else "unknown"
         bucket = int(__import__("time").time()) // window
         key = f"rate-limit:{request.method}:{request.url.path}:{client_ip}:{bucket}"
+        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
         try:
-            async with self.redis.pipeline(transaction=True) as pipe:
+            async with client.pipeline(transaction=True) as pipe:
                 pipe.incr(key)
                 pipe.expire(key, window + 2)
                 count, _ = await pipe.execute()
@@ -55,6 +57,8 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             if settings.RATE_LIMIT_FAIL_CLOSED:
                 return JSONResponse(status_code=503, content={"detail": "Request protection is temporarily unavailable."})
             return await call_next(request)
+        finally:
+            await client.aclose()
         if count > limit:
             return JSONResponse(
                 status_code=429,
