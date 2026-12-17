@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.core.database import Base
@@ -100,7 +100,7 @@ class YouTubeOAuthState(Base):
 class YouTubeOAuthConnection(Base):
     __tablename__ = "youtube_oauth_connections"
     __table_args__ = (
-        __import__("sqlalchemy").UniqueConstraint(
+        UniqueConstraint(
             "user_id", "platform", "external_account_id",
             name="uq_youtube_oauth_user_platform_account",
         ),
