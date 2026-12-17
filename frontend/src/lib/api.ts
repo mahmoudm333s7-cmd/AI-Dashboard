@@ -144,3 +144,37 @@ export async function apiRequest<T = unknown>(
 
   return (await response.json()) as T;
 }
+
+
+export interface YouTubeOAuthConnection {
+  id: number;
+  platform: "youtube";
+  external_account_id: string;
+  account_name: string | null;
+  account_avatar: string | null;
+  status: "active" | "limited_session" | string;
+  has_refresh_token: boolean;
+  granted_scopes: string[];
+  connected_at: string;
+  token_expires_at: string | null;
+}
+
+export function listYouTubeOAuthConnections(): Promise<YouTubeOAuthConnection[]> {
+  return apiRequest<YouTubeOAuthConnection[]>("/oauth/youtube/connections");
+}
+
+export function startYouTubeOAuth(): Promise<{
+  authorization_url: string;
+  expires_in: number;
+  scopes: string[];
+}> {
+  return apiRequest("/oauth/youtube/authorize", { method: "POST" });
+}
+
+export function disconnectYouTubeOAuth(connectionId: number): Promise<{
+  status: string;
+  provider_revocation: string;
+  message: string;
+}> {
+  return apiRequest(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
+}
