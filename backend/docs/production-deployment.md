@@ -19,7 +19,7 @@ Run one Celery Beat process and one or more Celery workers as separate services 
 
 - Use PostgreSQL with TLS and a least-privilege database user.
 - Use a private Redis instance with authentication/TLS and network isolation.
-- Set `RATE_LIMIT_ENABLED=true` and `RATE_LIMIT_FAIL_CLOSED=true` in production. The middleware keys client IP from the ASGI connection; configure trusted proxy handling at ingress and do not blindly trust user-supplied forwarded headers.
+- Set `RATE_LIMIT_ENABLED=true` and `RATE_LIMIT_FAIL_CLOSED=true` in production. The middleware keys client IP from the ASGI connection; set TRUSTED_PROXY_IPS to the exact ingress proxy IPs only when the proxy overwrites X-Forwarded-For, and never trust arbitrary forwarded headers.
 - Set exact HTTPS frontend origins in `BACKEND_CORS_ORIGINS`; never use wildcard origins with credentials.\n- Browser sessions use HttpOnly access cookies plus a double-submit CSRF cookie/header. Set `COOKIE_SECURE=true` in production. Use `COOKIE_SAMESITE=none` only when frontend and API are genuinely cross-site; this automatically requires Secure cookies. Prefer same-site subdomains with `lax` where possible.
 - Set a strong random `SECRET_KEY` and a separate Fernet `OAUTH_TOKEN_ENCRYPTION_KEY`. Store secrets in the deployment secret manager, not source control.
 - Use HTTPS end-to-end, restrict ingress, rotate secrets with a planned token re-encryption strategy, and enable database backups/restore drills.
