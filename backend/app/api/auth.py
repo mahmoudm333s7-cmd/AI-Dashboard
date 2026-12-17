@@ -56,10 +56,10 @@ async def get_current_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     # Browser sessions use an HttpOnly cookie and a double-submit CSRF token.
+    if request.method.upper() not in SAFE_METHODS and request.headers.get("Origin"):
+        _validate_browser_csrf(request)
     if token is None:
         token = request.cookies.get(ACCESS_COOKIE)
-        if token and request.method.upper() not in SAFE_METHODS:
-            _validate_browser_csrf(request)
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
