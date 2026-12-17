@@ -38,7 +38,7 @@ def test_invalid_values_are_rejected():
 
 
 def test_public_engagement_rate_handles_zero_and_missing_views():
-    assert public_engagement_rate(views=100, likes=5, comments=2) == 7
+    assert public_engagement_rate(views=100, likes=5, comments=2) == pytest.approx(7.0)
     assert public_engagement_rate(views=0, likes=5, comments=2) is None
     assert public_engagement_rate(views=None, likes=5, comments=2) is None
 
