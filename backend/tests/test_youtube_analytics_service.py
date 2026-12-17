@@ -42,3 +42,94 @@ async def test_expired_access_token_without_refresh_requires_reauthorization():
     with pytest.raises(ReauthorizationRequired):
         await get_valid_access_token(FakeAsyncSession(), connection)
     assert connection.status == "reauthorization_required"
+
+
+@pytest.mark.asyncio
+async def test_query_report_paginates_daily_rows(monkeypatch):
+    import httpx
+    from app.services.youtube_analytics_service import _query_report
+
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, rows):
+            self._rows = rows
+
+        def json(self):
+            return {
+                "columnHeaders": [
+                    {"name": "day"},
+                    {"name": "views"},
+                ],
+                "rows": self._rows,
+            }
+
+    class FakeClient:
+        def __init__(self, timeout):
+            self.timeout = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, params, headers):
+            calls.append(params["startIndex"])
+            if params["startIndex"] == 1:
+                return FakeResponse([["2026-01-01", 10], ["2026-01-02", 20]])
+            return FakeResponse([["2026-01-03", 30]])
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    rows = await _query_report("test-token", {
+        "startDate": "2026-01-01",
+        "endDate": "2026-01-03",
+        "metrics": "views",
+        "dimensions": "day",
+        "maxResults": 2,
+    })
+    assert calls == [1, 3]
+    assert len(rows) == 3
+    assert rows[-1]["views"] == 30
+
+
+@pytest.mark.asyncio
+async def test_query_report_can_limit_to_single_top_video_page(monkeypatch):
+    import httpx
+    from app.services.youtube_analytics_service import _query_report
+
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "columnHeaders": [{"name": "video"}, {"name": "views"}],
+                "rows": [["video-a", 100], ["video-b", 90]],
+            }
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, params, headers):
+            calls.append(params["startIndex"])
+            return FakeResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    rows = await _query_report(
+        "test-token",
+        {"startDate": "2026-01-01", "endDate": "2026-01-31", "metrics": "views", "maxResults": 2},
+        paginate=False,
+    )
+    assert len(rows) == 2
+    assert calls == [1]
