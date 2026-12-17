@@ -77,6 +77,7 @@ async def test_query_report_paginates_daily_rows(monkeypatch):
             return None
 
         async def get(self, url, params, headers):
+            assert params["ids"] == "channel==channel-test"
             calls.append(params["startIndex"])
             if params["startIndex"] == 1:
                 return FakeResponse([["2026-01-01", 10], ["2026-01-02", 20]])
