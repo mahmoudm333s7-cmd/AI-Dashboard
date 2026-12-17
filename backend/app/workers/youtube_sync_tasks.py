@@ -28,7 +28,7 @@ from app.services.youtube_analytics_service import (
 from app.services.youtube_oauth_service import OAuthProviderError
 
 logger = logging.getLogger(__name__)
-LOCK_TTL_SECONDS = 30 * 60
+LOCK_TTL_SECONDS = 2 * 60 * 60
 LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
 
 
@@ -159,30 +159,34 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
 )
 def sync_all_youtube_channels(self) -> dict[str, object]:
     """Discover eligible connections and sync each under a distributed lock."""
+    return asyncio.run(_sync_all_youtube_channels_async(self.request.id))
+
+
+async def _sync_all_youtube_channels_async(task_id: str | None) -> dict[str, object]:
     client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=5)
     results: list[dict[str, object]] = []
     try:
-        async def get_connection_ids() -> list[int]:
-            async with AsyncSessionLocal() as db:
-                rows = await db.execute(
-                    select(YouTubeOAuthConnection.id).where(
-                        YouTubeOAuthConnection.platform == "youtube",
-                        YouTubeOAuthConnection.status == "active",
-                        YouTubeOAuthConnection.refresh_token_encrypted.is_not(None),
-                    ).order_by(YouTubeOAuthConnection.id.asc())
-                )
-                return list(rows.scalars().all())
+        async with AsyncSessionLocal() as db:
+            rows = await db.execute(
+                select(YouTubeOAuthConnection.id).where(
+                    YouTubeOAuthConnection.platform == "youtube",
+                    YouTubeOAuthConnection.status == "active",
+                    YouTubeOAuthConnection.refresh_token_encrypted.is_not(None),
+                ).order_by(YouTubeOAuthConnection.id.asc())
+            )
+            connection_ids = list(rows.scalars().all())
 
-        connection_ids = asyncio.run(get_connection_ids())
+        # Keep all SQLAlchemy async work in one event loop for the lifetime of
+        # the worker task; asyncio.run() per channel can invalidate pooled drivers.
         for connection_id in connection_ids:
             key = f"{LOCK_PREFIX}{connection_id}"
-            lock_token = self.request.id or str(datetime.now(timezone.utc).timestamp())
+            lock_token = task_id or str(datetime.now(timezone.utc).timestamp())
             acquired = client.set(key, lock_token, nx=True, ex=LOCK_TTL_SECONDS)
             if not acquired:
                 results.append({"connection_id": connection_id, "status": "already_running"})
                 continue
             try:
-                results.append(_sync_connection(connection_id))
+                results.append(await _sync_connection_async(connection_id))
             finally:
                 # Compare-and-delete avoids releasing a lock acquired by another task
                 # if the TTL elapsed and the key was subsequently replaced.
