@@ -13,6 +13,7 @@ from app.models.models import (
     User,
     YouTubeDailyAnalytics,
     YouTubeOAuthConnection,
+    YouTubeChannelMetadata,
     YouTubeSyncRun,
     YouTubeVideoPeriodMetric,
 )
@@ -63,7 +64,14 @@ async def sync_channel_analytics(
 
     if start_date is None:
         default_start = selected_end - timedelta(days=364)
-        created_at = connection.channel_created_at
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.connection_id == connection.id,
+                YouTubeChannelMetadata.user_id == current_user.id,
+            )
+        )
+        channel_metadata = metadata_result.scalars().first()
+        created_at = channel_metadata.channel_created_at if channel_metadata else None
         created_date = created_at.date() if created_at else default_start
         selected_start = max(created_date, default_start)
     else:
@@ -99,7 +107,20 @@ async def sync_channel_analytics(
         run.daily_rows_upserted = daily_count
         run.video_rows_upserted = video_count
         run.completed_at = datetime.now(timezone.utc)
-        connection.last_synced_at = run.completed_at
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.connection_id == connection.id,
+                YouTubeChannelMetadata.user_id == current_user.id,
+            )
+        )
+        channel_metadata = metadata_result.scalars().first()
+        if channel_metadata is None:
+            channel_metadata = YouTubeChannelMetadata(
+                user_id=current_user.id,
+                connection_id=connection.id,
+            )
+            db.add(channel_metadata)
+        channel_metadata.last_synced_at = run.completed_at
         await db.commit()
     except ReauthorizationRequired:
         await db.rollback()
