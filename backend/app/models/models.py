@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON, UniqueConstraint
+from sqlalchemy import Column, Integer, BigInteger, String, Boolean, DateTime, Date, ForeignKey, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.core.database import Base
@@ -112,6 +112,7 @@ class YouTubeOAuthConnection(Base):
     platform = Column(String(32), nullable=False, default="youtube")
     external_account_id = Column(String(128), nullable=False, index=True)
     account_name = Column(String(255), nullable=True)
+    channel_created_at = Column(DateTime(timezone=True), nullable=True)
     account_avatar = Column(Text, nullable=True)
     access_token_encrypted = Column(Text, nullable=False)
     refresh_token_encrypted = Column(Text, nullable=True)
@@ -120,3 +121,60 @@ class YouTubeOAuthConnection(Base):
     status = Column(String(32), nullable=False, default="active")
     connected_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+
+class YouTubeDailyAnalytics(Base):
+    __tablename__ = "youtube_daily_analytics"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "report_date", name="uq_youtube_daily_connection_date"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_date = Column(Date, nullable=False, index=True)
+    views = Column(BigInteger, nullable=True)
+    subscribers_gained = Column(BigInteger, nullable=True)
+    subscribers_lost = Column(BigInteger, nullable=True)
+    report_timezone = Column(String(64), nullable=False, default="America/Los_Angeles")
+    fetched_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class YouTubeVideoPeriodMetric(Base):
+    __tablename__ = "youtube_video_period_metrics"
+    __table_args__ = (
+        UniqueConstraint(
+            "connection_id", "video_id", "period_start", "period_end",
+            name="uq_youtube_video_period",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    video_id = Column(String(64), nullable=False, index=True)
+    title = Column(String(500), nullable=True)
+    thumbnail_url = Column(Text, nullable=True)
+    period_start = Column(Date, nullable=False)
+    period_end = Column(Date, nullable=False)
+    views = Column(BigInteger, nullable=True)
+    likes = Column(BigInteger, nullable=True)
+    comments = Column(BigInteger, nullable=True)
+    fetched_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class YouTubeSyncRun(Base):
+    __tablename__ = "youtube_sync_runs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, index=True)
+    requested_start_date = Column(Date, nullable=False)
+    requested_end_date = Column(Date, nullable=False)
+    status = Column(String(24), nullable=False, default="running")
+    daily_rows_upserted = Column(Integer, nullable=False, default=0)
+    video_rows_upserted = Column(Integer, nullable=False, default=0)
+    error_code = Column(String(64), nullable=True)
+    started_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    completed_at = Column(DateTime(timezone=True), nullable=True)
