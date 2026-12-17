@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.core.database import Base
@@ -84,3 +84,39 @@ class AIChatLog(Base):
     content = Column(Text, nullable=False)
 
     user = relationship("User", back_populates="chat_logs")
+
+
+class YouTubeOAuthState(Base):
+    __tablename__ = "youtube_oauth_states"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    state_hash = Column(String(64), nullable=False, unique=True, index=True)
+    code_verifier_encrypted = Column(Text, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    consumed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class YouTubeOAuthConnection(Base):
+    __tablename__ = "youtube_oauth_connections"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "platform", "external_account_id",
+            name="uq_youtube_oauth_user_platform_account",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    platform = Column(String(32), nullable=False, default="youtube")
+    external_account_id = Column(String(128), nullable=False, index=True)
+    account_name = Column(String(255), nullable=True)
+    account_avatar = Column(Text, nullable=True)
+    access_token_encrypted = Column(Text, nullable=False)
+    refresh_token_encrypted = Column(Text, nullable=True)
+    token_expires_at = Column(DateTime(timezone=True), nullable=True)
+    granted_scopes = Column(Text, nullable=False, default="")
+    status = Column(String(32), nullable=False, default="active")
+    connected_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)

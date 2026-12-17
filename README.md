@@ -1,68 +1,125 @@
-# AI Dashboard — YouTube content coach
+# AI Dashboard — Social Analytics Foundation
 
-A bilingual (Arabic/English), RTL-first dashboard for creators. The current integration work focuses on read-only public YouTube channel and video data.
+A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube channel exploration into a read-only, multi-user social analytics platform.
 
 ## Project status
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0–1 | Repo audit, cleanup, explicit demo mode and CI | Done |
-| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; awaiting review |
-| 3 | YouTube Data API v3 public channel/video integration | Implementation in review |
-| 4 | Provider ingestion and historical analytics storage | Planned |
-| 5 | Statistical engine and tests | Implemented on PR #5; review pending |
+| 0–1 | Repository cleanup, demo mode, CI, account registration/login | Implemented across PRs #1 and #6 |
+| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; review pending |
+| 3 | YouTube Data API v3 public channel/video integration | Implemented on PR #4; review pending |
+| 4 | Persistent provider ingestion and historical analytics | Planned |
+| 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
 | 6 | Growth dashboards and date-range analytics | Planned |
 | 7 | AI insights, privacy controls and production launch | Planned |
 
-## What Phase 3 currently provides
+All pull requests remain subject to review. No feature branch should be merged into `main` without explicit approval.
 
-- Public channel lookup by YouTube handle or channel ID.
-- Channel title, description, thumbnail, country and public counters.
-- Recent uploads through the channel's uploads playlist.
+## Current capabilities
+
+### Public YouTube analysis
+- Public channel lookup by YouTube handle, channel ID, or supported channel URL.
+- Channel metadata and public counters.
+- Recent uploads through the channel uploads playlist.
 - Public video views, likes and comments where YouTube makes them available.
-- Server-side API key only, strict input validation, bounded video page size, request timeouts and safe upstream error mapping.
-- Short in-process cache to reduce repeated API quota consumption.
-- A new dashboard page at `/youtube` with loading, error and empty states.
+- Server-side API key, validation, bounded page size, request timeouts, safe error mapping and a short in-process cache.
+- Dashboard at `/youtube` with loading, error and empty states.
 
-No OAuth is requested. Public Data API counters are not YouTube Studio analytics: the app does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero. No paid AI call is triggered by importing a channel.
+Public Data API counters are not YouTube Studio analytics. The application does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero.
 
-## Configure YouTube API
+### User accounts
+- Registration and login pages.
+- Backend JWT authentication.
+- Dashboard route guard (unless explicit demo mode is enabled).
+- Sign-out control.
+- Each protected backend endpoint must scope data to the authenticated user.
+
+The current browser token storage uses localStorage for this MVP. Before production, migrate to secure HttpOnly cookies and add session hardening.
+
+### Owner-authorized YouTube linking
+- Google OAuth authorization-code flow.
+- One-time state validation and PKCE (S256).
+- Read-only scopes: `youtube.readonly` and `yt-analytics.readonly`.
+- Encrypted server-side access and refresh tokens using Fernet.
+- User-scoped channel listing and disconnect with a provider-revocation attempt.
+- A connection without a refresh token is explicitly marked `limited_session`.
+
+This integration is not live-tested until Google OAuth credentials and the exact redirect URI are configured.
+
+### Statistical engine
+The backend service at `backend/app/services/statistics_service.py` calculates:
+- Average and Median.
+- Sample Standard Deviation and Variance.
+- Quartiles, IQR and Coefficient of Variation.
+- Trimmed Average and Tukey outlier detection.
+- Public Engagement Rate.
+- Lifetime views-per-day average (not a daily historical time series).
+
+Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical engine is not yet wired into the dashboard.
+
+## Configure public YouTube Data API
 
 1. Create/select a project in Google Cloud Console.
 2. Enable **YouTube Data API v3**.
 3. Create an API key and restrict it to YouTube Data API v3.
-4. Copy `.env.example` to `backend/.env` and set:
-   `YOUTUBE_API_KEY=your_key`
-5. Keep the key in the backend environment only. Never add it to a `NEXT_PUBLIC_*` variable or commit it.
+4. Copy `.env.example` to `backend/.env` and set `YOUTUBE_API_KEY`.
+5. Keep the key in the backend environment only. Never expose it through a `NEXT_PUBLIC_*` variable or commit it.
 6. Restart the backend.
 
-If the key is absent, the endpoint returns HTTP 503 with a configuration message. CI does not need a live key.
+If the key is absent, public lookup endpoints return HTTP 503. CI does not need a live key.
 
-## API
+## Configure owner-authorized YouTube OAuth
 
+1. In Google Cloud Console, enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. Configure the OAuth consent screen. During development, add your Google account as a test user while the app is in Testing.
+3. Create an OAuth Client ID of type **Web application**.
+4. Add this exact Authorized redirect URI:
+   `http://localhost:8000/api/v1/oauth/youtube/callback`
+5. In `backend/.env`, set:
+   - `GOOGLE_OAUTH_CLIENT_ID`
+   - `GOOGLE_OAUTH_CLIENT_SECRET`
+   - `GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/oauth/youtube/callback`
+   - `OAUTH_TOKEN_ENCRYPTION_KEY`
+   - `FRONTEND_BASE_URL=http://localhost:3000`
+6. Generate a Fernet key:
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+7. Keep the OAuth client secret and encryption key only in the backend environment. Never send them to the frontend or commit them.
+
+The app requests read-only access only. It does not ask for publishing, editing or monetization permissions. Google OAuth verification may be required before public launch. Do not repeatedly force new refresh-token grants; Google applies refresh-token issuance limits.
+
+If Google does not return a refresh token, the connection is marked `limited_session`. It can use the current short-lived access token but cannot support reliable background sync after it expires.
+
+## API routes
+
+### Public YouTube Data API
 - `GET /api/v1/youtube/channel?handle=@GoogleDevelopers`
-- `GET /api/v1/youtube/channel?handle=UCK8sQmJBp8GCxrOtXWBpyEA`
-- `GET /api/v1/youtube/videos?channel_id=UCK8sQmJBp8GCxrOtXWBpyEA&limit=10`
+- `GET /api/v1/youtube/channel?handle=CHANNEL_ID`
+- `GET /api/v1/youtube/videos?channel_id=CHANNEL_ID&limit=10`
 
-The video limit is constrained to 1–50. The service uses `channels.list`, `playlistItems.list`, and `videos.list`; it deliberately avoids `search.list` for channel upload retrieval.
+The video limit is constrained to 1–50. Upload retrieval uses `channels.list`, `playlistItems.list`, and `videos.list`; it deliberately avoids `search.list` for channel upload retrieval.
+
+### Owner OAuth
+- `POST /api/v1/oauth/youtube/authorize` — authenticated; returns a Google authorization URL.
+- `GET /api/v1/oauth/youtube/callback` — Google redirect URI; validates one-time state and PKCE.
+- `GET /api/v1/oauth/youtube/connections` — authenticated; lists only the current user's linked channels and never returns tokens.
+- `DELETE /api/v1/oauth/youtube/connections/{connection_id}` — authenticated; deletes local credentials and attempts Google revocation.
 
 ## Local development
 
 Requirements: Node.js 22+, Python 3.12+.
 
 ### Backend
-
 ```bash
 cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
-cp ../.env.example .env            # set SECRET_KEY and optionally YOUTUBE_API_KEY
+cp ../.env.example .env            # set SECRET_KEY and provider configuration
 uvicorn app.main:app --reload      # http://localhost:8000/docs
 ```
 
 ### Frontend
-
 ```bash
 cd frontend
 npm ci
@@ -70,24 +127,33 @@ cp .env.example .env.local
 npm run dev                        # http://localhost:3000
 ```
 
-Open `http://localhost:3000/youtube` to explore a public channel.
+Open `http://localhost:3000/register` to create a user, then visit `/integrations` to link a YouTube channel.
 
-## Data freshness and quota
+## Data freshness, quota and historical limitations
 
-The service caches responses in process for 10 minutes by default (`YOUTUBE_CACHE_TTL_SECONDS`, clamped to 30–3600 seconds). This is a short operational cache, not a persistent analytics store. Review Google's current quota rules and developer policies before production use.
+The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. Historical owner analytics ingestion, backfill, scheduled refresh, and growth charts are not implemented yet. Growth charts must start at the earliest date actually returned by YouTube Analytics; the app must not fabricate points back to channel creation.
 
-## Important remaining gaps
+YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
-- The API key must be configured locally or in the deployment environment before live lookups work.
-- The cache is process-local and is cleared on restart; distributed caching is a later hardening task.
-- No historical backfill, scheduled refresh, OAuth, or private YouTube Analytics access is included.
-- The frontend still needs a production responsive/accessibility pass and a full user authentication flow.
-- The current branch adds a tested descriptive-statistics core; it is not yet wired into the dashboard.\n- OAuth, encrypted token storage, persistent historical ingestion, scheduled sync, and growth charts remain planned.
+## Production gaps
 
-## Platform data policy and implementation plan\n\nThe platform is read-only: public data comes from documented provider APIs, while private analytics require explicit owner consent through official OAuth. An API key alone is not owner consent. See [the data access policy](docs/platform-data-access-policy.md) and [the seven-stage architecture plan](docs/social-analytics-architecture.md).\n\nThe statistics service is in `backend/app/services/statistics_service.py`. It reports Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, Trimmed Average, outliers, Public Engagement Rate, and a clearly labeled lifetime average per-day rate. It excludes missing values, preserves zero, and returns null when a metric cannot be calculated.\n\n## Official references
+- Configure and verify Google OAuth credentials and redirect URIs.
+- Replace localStorage JWT storage with secure HttpOnly cookies.
+- Add Alembic migrations; the current startup `create_all` behavior is for development, not production schema evolution.
+- Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
+- Implement persistent analytics snapshots, scheduled ingestion, historical backfill and dashboard charts.
+- Complete Google OAuth verification and review each provider's developer policies.
+- Keep AI calls opt-in and disclose any provider costs.
 
+## Platform data policy
+
+The platform is read-only. Public data comes from documented provider APIs. Private analytics require explicit owner consent through the provider's official OAuth flow. An API key is not owner consent. See [the data access policy](docs/platform-data-access-policy.md) and [the seven-stage architecture plan](docs/social-analytics-architecture.md).
+
+## Official references
+
+- [YouTube Data API authentication](https://developers.google.com/youtube/data/guides/authentication)
+- [YouTube Analytics API authorization](https://developers.google.com/youtube/reporting/guides/authorization)
+- [YouTube Analytics reports.query](https://developers.google.com/youtube/analytics/reference/reports/query)
+- [Google OAuth 2.0 for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server)
 - [YouTube Data API overview](https://developers.google.com/youtube/data/getting-started)
-- [Quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
-- [Retrieve channel uploads](https://developers.google.com/youtube/data/guides/implementation/videos)
-- [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
-- [videos.list](https://developers.google.com/youtube/v3/docs/videos/list)
+- [YouTube Data API quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
