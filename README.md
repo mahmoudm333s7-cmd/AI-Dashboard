@@ -140,7 +140,7 @@ Open `http://localhost:3000/register` to create a user, then visit `/integration
 
 ## Data freshness, quota and historical limitations
 
-The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
+The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. YouTube Analytics reports are not real-time and commonly lag by 48–72 hours; the manual sync UI defaults its end date to three days ago. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
 
 YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
