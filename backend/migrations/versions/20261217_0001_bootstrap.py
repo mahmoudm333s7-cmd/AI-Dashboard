@@ -9,7 +9,9 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
-    Base.metadata.create_all(bind=op.get_bind(), checkfirst=True)
+    # Newer tables are created by their own immutable follow-up revisions.
+    tables = [table for table in Base.metadata.sorted_tables if table.name != "security_audit_events"]
+    Base.metadata.create_all(bind=op.get_bind(), tables=tables, checkfirst=True)
 
 def downgrade():
     # Bootstrap downgrade intentionally does not drop user data.
