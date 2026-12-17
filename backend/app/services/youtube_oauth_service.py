@@ -26,12 +26,18 @@ class OAuthProviderError(Exception):
 
 
 def oauth_is_configured() -> bool:
-    return all((
+    if not all((
         settings.GOOGLE_OAUTH_CLIENT_ID,
         settings.GOOGLE_OAUTH_CLIENT_SECRET,
         settings.GOOGLE_OAUTH_REDIRECT_URI,
         settings.OAUTH_TOKEN_ENCRYPTION_KEY,
-    ))
+    )):
+        return False
+    try:
+        _fernet()
+    except RuntimeError:
+        return False
+    return True
 
 
 def _fernet() -> Fernet:
@@ -89,7 +95,7 @@ async def exchange_authorization_code(code: str) -> dict[str, Any]:
         payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise OAuthProviderError("Google token exchange is temporarily unavailable.") from exc
-    if not payload.get("access_token"):
+    if not isinstance(payload, dict) or not payload.get("access_token"):
         raise OAuthProviderError("Google did not return an access token.")
     return payload
 
@@ -110,7 +116,10 @@ async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
     items = payload.get("items", [])
     if not isinstance(items, list):
         raise OAuthProviderError("YouTube returned an unexpected channel response.")
-    return [item for item in items if item.get("id") and item.get("snippet")]
+    return [
+        item for item in items
+        if isinstance(item, dict) and item.get("id") and isinstance(item.get("snippet"), dict)
+    ]
 
 
 async def revoke_google_token(token: str) -> bool:
