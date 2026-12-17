@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, ai, social
+from app.api import auth, ai, social, youtube
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models.models import (
@@ -13,7 +13,7 @@ from app.models.models import (
     AIChatLog,
 )
 
-app = FastAPI(title="AI Dashboard API", version="0.1.0")
+app = FastAPI(title="AI Dashboard API", version="0.2.0")
 
 # Never use a wildcard origin with credentialed requests. Configure the exact
 # frontend origins through BACKEND_CORS_ORIGINS in the backend environment.
@@ -35,8 +35,9 @@ async def on_startup():
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(ai.router, prefix="/api/v1")
 app.include_router(social.router, prefix="/api/v1")
+app.include_router(youtube.router, prefix="/api/v1")
 
 
 @app.get("/")
 async def root():
-    return {"message": "AI Dashboard API is running"}
+    return {"message": "AI Dashboard API is running", "version": "0.2.0"}
