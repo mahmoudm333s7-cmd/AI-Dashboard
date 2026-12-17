@@ -1,11 +1,4 @@
-/**
- * Thin HTTP client for the FastAPI backend.
- *
- * Phase 1 rule: this layer never invents data. If the backend is unreachable or
- * returns an error, the caller gets a thrown `ApiError` and renders an error or
- * empty state. Synthetic data lives only behind the explicit demo path
- * (`/api/demo/*`, enabled by `DEMO_MODE=true`) and is always labelled in the UI.
- */
+/** Thin HTTP client for the FastAPI backend. Browser auth uses HttpOnly cookies. */
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
@@ -16,10 +9,8 @@ export interface ApiErrorOptions {
 }
 
 export class ApiError extends Error {
-  /** HTTP status, or `null` when the request never reached the server. */
   readonly status: number | null;
   readonly endpoint: string;
-
   constructor(message: string, { status = null, endpoint, detail }: ApiErrorOptions) {
     super(message);
     this.name = "ApiError";
@@ -27,73 +18,22 @@ export class ApiError extends Error {
     this.endpoint = endpoint;
     if (detail) this.cause = detail;
   }
-
-  /** True when the backend could not be reached at all (server down, DNS, CORS). */
-  get isNetworkError(): boolean {
-    return this.status === null;
-  }
+  get isNetworkError(): boolean { return this.status === null; }
 }
 
-// --- auth token helpers -----------------------------------------------------
-
-const TOKEN_KEY = "saas_auth_token";
-
-export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
+export function getAuthToken(): string | null { return null; }
+export function setAuthToken(_token: string): void {
+  if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
 }
-
-export function setAuthToken(token: string): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
 export function clearAuthToken(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_KEY);
+  if (typeof window !== "undefined") localStorage.removeItem("saas_auth_token");
 }
 
-// --- API response types -----------------------------------------------------
-
-export interface PostMetric {
-  id: number;
-  platform: string;
-  post_id: string;
-  title: string;
-  content_snippet: string;
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
-  sentiment: string;
-  published_at: string;
-  synced_at: string;
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
-
-export interface SocialConnection {
-  id: number;
-  platform: string;
-  account_name: string;
-  account_avatar: string;
-  connected_at: string;
-}
-
-export interface AIMemory {
-  id: number;
-  key: string;
-  value: string;
-  updated_at: string;
-}
-
-export interface AnalyticsInsight {
-  why_successful: string;
-  why_failed: string;
-  what_to_publish_next: string;
-  suggested_hashtags: string[];
-  optimal_posting_time: string;
-}
-
-// --- request -----------------------------------------------------------------
 
 function errorMessageFor(status: number, detail?: string): string {
   if (detail) return detail;
@@ -103,27 +43,21 @@ function errorMessageFor(status: number, detail?: string): string {
   return `The request failed (HTTP ${status}).`;
 }
 
-export async function apiRequest<T = unknown>(
-  endpoint: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const token = getAuthToken();
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(options.headers ?? {}),
-  };
+export async function apiRequest<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const csrf = readCsrfCookie();
+  if (csrf && !["GET", "HEAD", "OPTIONS"].includes(method)) headers.set("X-CSRF-Token", csrf);
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options, method, headers, credentials: "include",
+    });
   } catch {
-    throw new ApiError(
-      "Cannot reach the API server. Start the backend (see README) and try again.",
-      { status: null, endpoint },
-    );
+    throw new ApiError("Cannot reach the API server. Start the backend (see README) and try again.", { status: null, endpoint });
   }
-
   if (!response.ok) {
     let detail: string | undefined;
     try {
@@ -132,19 +66,11 @@ export async function apiRequest<T = unknown>(
         const raw = (body as { detail: unknown }).detail;
         if (typeof raw === "string") detail = raw;
       }
-    } catch {
-      // Non-JSON error body: fall back to the status-based message.
-    }
-    throw new ApiError(errorMessageFor(response.status, detail), {
-      status: response.status,
-      endpoint,
-      detail,
-    });
+    } catch { /* Non-JSON error body. */ }
+    throw new ApiError(errorMessageFor(response.status, detail), { status: response.status, endpoint, detail });
   }
-
   return (await response.json()) as T;
 }
-
 
 export interface YouTubeOAuthConnection {
   id: number;
