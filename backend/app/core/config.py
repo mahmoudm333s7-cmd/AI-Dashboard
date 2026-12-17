@@ -76,6 +76,14 @@ class Settings(BaseSettings):
             return [i.strip() for i in v.split(",") if i.strip()]
         return v
 
+    @field_validator("COOKIE_SAMESITE")
+    @classmethod
+    def validate_cookie_samesite(cls, value):
+        normalized = value.lower()
+        if normalized not in {"lax", "strict", "none"}:
+            raise ValueError("COOKIE_SAMESITE must be lax, strict, or none.")
+        return normalized
+
     @model_validator(mode="after")
     def check_secret_key(self):
         if self.SECRET_KEY.strip().lower() in INSECURE_SECRET_KEYS:
@@ -84,6 +92,17 @@ class Settings(BaseSettings):
                 "backend/.env and set a random value: "
                 'python -c "import secrets; print(secrets.token_urlsafe(48))"'
             )
+        return self
+
+    @model_validator(mode="after")
+    def enforce_production_settings(self):
+        if self.APP_ENV.lower() == "production":
+            if self.AUTO_CREATE_DB_SCHEMA:
+                raise ValueError("AUTO_CREATE_DB_SCHEMA must be false in production; run Alembic migrations before startup.")
+            if not self.RATE_LIMIT_ENABLED:
+                raise ValueError("RATE_LIMIT_ENABLED must be true in production.")
+            if "*" in self.BACKEND_CORS_ORIGINS:
+                raise ValueError("Wildcard CORS origins are forbidden in production.")
         return self
 
     model_config = SettingsConfigDict(
