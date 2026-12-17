@@ -35,6 +35,14 @@ function dateInputValue(value: Date): string {
   const day = String(value.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+function defaultStartForChannel(channelCreatedAt: string | null, endDate: string): string {
+  const maxStart = new Date(`${endDate}T00:00:00`);
+  maxStart.setDate(maxStart.getDate() - 364);
+  const boundedStart = dateInputValue(maxStart);
+  const createdDate = channelCreatedAt?.slice(0, 10);
+  return createdDate && createdDate > boundedStart ? createdDate : boundedStart;
+}
 type Platform = (typeof PLATFORMS)[number];
 
 export default function AnalyticsPage() {
@@ -99,7 +107,11 @@ export default function AnalyticsPage() {
         if (!cancelled) {
           setYoutubeConnections(items);
           if (items.length > 0) {
-            setSelectedConnectionId((current) => current ?? items[0].id);
+            setSelectedConnectionId((current) => {
+              if (current !== null) return current;
+              setStartDate(defaultStartForChannel(items[0].channel_created_at, endDate));
+              return items[0].id;
+            });
           }
         }
       })
@@ -276,7 +288,12 @@ export default function AnalyticsPage() {
               <select
                 aria-label={isArabic ? "اختر القناة" : "Select channel"}
                 value={selectedConnectionId ?? ""}
-                onChange={(event) => setSelectedConnectionId(Number(event.target.value))}
+                onChange={(event) => {
+                  const nextId = Number(event.target.value);
+                  setSelectedConnectionId(nextId);
+                  const nextChannel = youtubeConnections.find((item) => item.id === nextId);
+                  setStartDate(defaultStartForChannel(nextChannel?.channel_created_at ?? null, endDate));
+                }}
                 className="rounded-lg border border-border bg-zinc-950 px-3 py-2 text-xs text-white"
               >
                 {youtubeConnections.map((channel) => (
