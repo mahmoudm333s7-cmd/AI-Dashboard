@@ -236,6 +236,7 @@ async def list_youtube_connections(
             "granted_scopes": item.granted_scopes.split() if item.granted_scopes else [],
             "connected_at": item.connected_at,
             "token_expires_at": item.token_expires_at,
+            "last_synced_at": item.last_synced_at,
         }
         for item in result.scalars().all()
     ]
