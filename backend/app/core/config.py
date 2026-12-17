@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     YOUTUBE_SYNC_INTERVAL_HOURS: int = 6
     YOUTUBE_SYNC_INITIAL_LOOKBACK_DAYS: int = 30
     YOUTUBE_SYNC_MAX_WINDOW_DAYS: int = 365
+    APP_ENV: str = "development"
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_FAIL_CLOSED: bool = False
 
     # =========================
     # AI PROVIDERS
