@@ -156,6 +156,14 @@ async def youtube_oauth_callback(
     for channel in channels:
         channel_id = channel["id"]
         snippet = channel.get("snippet", {})
+        published_at = snippet.get("publishedAt")
+        try:
+            channel_created_at = (
+                datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+                if published_at else None
+            )
+        except (TypeError, ValueError):
+            channel_created_at = None
         thumbnails = snippet.get("thumbnails") or {}
         thumbnail = (
             (thumbnails.get("high") or thumbnails.get("medium") or thumbnails.get("default") or {}).get("url")
@@ -175,6 +183,7 @@ async def youtube_oauth_callback(
                 platform="youtube",
                 external_account_id=channel_id,
                 account_name=snippet.get("title", "YouTube channel"),
+                channel_created_at=channel_created_at,
                 account_avatar=thumbnail,
                 access_token_encrypted=encrypt_token(access_token),
                 refresh_token_encrypted=encrypted_refresh,
@@ -185,6 +194,7 @@ async def youtube_oauth_callback(
             db.add(connection)
         else:
             connection.account_name = snippet.get("title", connection.account_name)
+            connection.channel_created_at = channel_created_at or connection.channel_created_at
             connection.account_avatar = thumbnail or connection.account_avatar
             connection.access_token_encrypted = encrypt_token(access_token)
             if encrypted_refresh:
