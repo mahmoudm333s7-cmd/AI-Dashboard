@@ -64,7 +64,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="text-center text-xs text-zinc-400">
-          Don't have an account? <Link className="font-bold text-primary hover:underline" href="/register">Create one</Link>
+          Don&apos;t have an account? <Link className="font-bold text-primary hover:underline" href="/register">Create one</Link>
         </p>
         <Link href="/" className="block text-center text-xs text-zinc-500 hover:text-white">Back to home</Link>
       </div>
