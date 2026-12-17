@@ -251,3 +251,42 @@ export function getYouTubeTopVideos(
     `/youtube/analytics/${connectionId}/top-videos?${query.toString()}`,
   );
 }
+
+
+export interface DescriptiveStatistics {
+  sample_size: number;
+  average: number | null;
+  median: number | null;
+  standard_deviation: number | null;
+  variance: number | null;
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  coefficient_of_variation: number | null;
+  trimmed_average: number | null;
+  outliers: number[];
+}
+
+export interface YouTubeVideoStatistics {
+  connection_id: number;
+  period_start: string;
+  period_end: string;
+  sample_size: number;
+  sample_scope: string;
+  views: DescriptiveStatistics;
+  likes: DescriptiveStatistics;
+  comments: DescriptiveStatistics;
+  public_engagement_rate: DescriptiveStatistics;
+  note: string;
+}
+
+export function getYouTubeVideoStatistics(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<YouTubeVideoStatistics> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<YouTubeVideoStatistics>(
+    `/youtube/analytics/${connectionId}/statistics?${query.toString()}`,
+  );
+}
