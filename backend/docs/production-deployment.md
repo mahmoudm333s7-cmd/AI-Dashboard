@@ -26,6 +26,8 @@ Run one Celery Beat process and one or more Celery workers as separate services 
 - Configure Google OAuth consent screen, verified redirect URI, and only read-only scopes. Test with a controlled channel before enabling scheduled jobs.
 - Configure alerting for worker failures, Redis/database outages, OAuth reauthorization, and repeated 429/5xx responses.
 
+- Authentication lifecycle events (registration, successful/failed login, logout) are recorded without passwords, tokens, or raw email addresses. Audit metadata is purged after the configured retention period (default 180 days) by a daily Celery task.
+
 ## Release gate
 
-This branch adds HttpOnly-cookie/CSRF browser sessions, a bootstrap migration, and Redis-backed rate limiting. Comprehensive audit/retention controls, dependency vulnerability remediation, schema-drift review, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
+This branch adds HttpOnly-cookie/CSRF browser sessions, a bootstrap migration, and Redis-backed rate limiting. Expanded audit coverage beyond authentication, dependency vulnerability remediation, schema-drift review, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
