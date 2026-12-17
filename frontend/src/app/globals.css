@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Obsidian / deep-teal design system */
+/* Obsidian / electric-blue design system */
 :root {
   color-scheme: dark;
   --background: #080b10;
@@ -8,8 +8,8 @@
   --card: #101720;
   --card-foreground: #e8eef5;
   --border: #202b37;
-  --primary: #35d0c2;
-  --primary-glow: rgba(53, 208, 194, .16);
+  --primary: #3B82F6;
+  --primary-glow: rgba(59, 130, 246, .16);
   --accent: #7c9cff;
   --accent-glow: rgba(124, 156, 255, .14);
   --success: #35c99a;
@@ -39,7 +39,7 @@ html { background: var(--background); }
 body {
   margin: 0;
   background:
-    radial-gradient(ellipse at 78% -12%, rgba(35, 111, 119, .13), transparent 38rem),
+    radial-gradient(ellipse at 78% -12%, rgba(59, 130, 246, .10), transparent 38rem),
     radial-gradient(ellipse at 4% 55%, rgba(31, 69, 104, .08), transparent 32rem),
     var(--background);
   color: var(--foreground);
@@ -48,10 +48,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-::selection { background: rgba(53, 208, 194, .25); color: #f4fffe; }
+::selection { background: rgba(59, 130, 246, .25); color: #eff6ff; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid rgba(53, 208, 194, .75);
+  outline: 2px solid rgba(59, 130, 246, .75);
   outline-offset: 3px;
 }
 
@@ -62,7 +62,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     linear-gradient(to right, rgba(148, 163, 184, .025) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(148, 163, 184, .025) 1px, transparent 1px);
 }
-.bg-radial-mesh { background: radial-gradient(circle 760px at 72% -220px, rgba(53, 208, 194, .075), transparent 78%); }
+.bg-radial-mesh { background: radial-gradient(circle 760px at 72% -220px, rgba(59, 130, 246, .075), transparent 78%); }
 .glass-panel {
   background: linear-gradient(145deg, rgba(17, 26, 37, .94), rgba(12, 18, 27, .94));
   backdrop-filter: blur(18px);
@@ -73,8 +73,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .glass-panel-interactive { transition: border-color .2s ease, background .2s ease, transform .2s ease, box-shadow .2s ease; }
 .glass-panel-interactive:hover {
   background: linear-gradient(145deg, rgba(20, 33, 44, .98), rgba(13, 22, 31, .98));
-  border-color: rgba(53, 208, 194, .28);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), 0 0 0 1px rgba(53, 208, 194, .04);
+  border-color: rgba(59, 130, 246, .28);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), 0 0 0 1px rgba(59, 130, 246, .04);
   transform: translateY(-2px);
 }
 .btn { cursor: pointer; font-weight: 600; }
