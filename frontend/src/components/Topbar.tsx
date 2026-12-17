@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { apiRequest, clearAuthToken } from "@/lib/api";
-import { Bell, ChevronDown, Globe, LogOut, Search } from "lucide-react";
+import { Bell, Globe, LogOut, Search, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -14,166 +14,67 @@ export default function Topbar() {
   const { language, setLanguage, t, dir } = useLanguage();
 
   const signOut = async () => {
-    try {
-      await apiRequest("/auth/logout", { method: "POST" });
-    } finally {
-      clearAuthToken();
-      router.push("/login");
-    }
+    try { await apiRequest("/auth/logout", { method: "POST" }); }
+    finally { clearAuthToken(); router.push("/login"); }
   };
 
-  // Test connection to FastAPI local server
   useEffect(() => {
+    let mounted = true;
     const checkServer = async () => {
       try {
-        const res = await fetch("http://localhost:8000/");
-        if (res.ok) {
-          setServerOnline(true);
-        } else {
-          setServerOnline(false);
-        }
-      } catch {
-        setServerOnline(false);
-      }
+        const res = await fetch("http://localhost:8000/", { cache: "no-store" });
+        if (mounted) setServerOnline(res.ok);
+      } catch { if (mounted) setServerOnline(false); }
     };
-    checkServer();
-    const interval = setInterval(checkServer, 10000);
-    return () => clearInterval(interval);
+    void checkServer();
+    const interval = setInterval(checkServer, 30000);
+    return () => { mounted = false; clearInterval(interval); };
   }, []);
 
-  // There is no notifications source yet, so the list stays empty instead of
-  // showing invented activity. Wire it to a real feed when one exists.
+  const toggleLanguage = () => setLanguage(language === "ar" ? "en" : "ar");
   const notifications: { id: number; text: string; time: string }[] = [];
 
-  const toggleLanguage = () => {
-    setLanguage(language === "ar" ? "en" : "ar");
-  };
-
   return (
-    <header
-      className="h-16 border-b border-border bg-background/50 backdrop-blur-md sticky top-0 z-20 px-6 flex items-center justify-between"
-      dir={dir}
-    >
-      {/* Search Input Box */}
-      <div className="relative w-64 md:w-96">
-        <span
-          className={`absolute inset-y-0 ${dir === "rtl" ? "right-0 pr-3" : "left-0 pl-3"} flex items-center pointer-events-none text-zinc-500`}
-        >
-          <Search className="w-4 h-4" />
-        </span>
-        <input
-          type="text"
-          placeholder={t.searchPlaceholder}
-          className={`w-full bg-zinc-900/50 hover:bg-zinc-900 border border-border hover:border-zinc-800 rounded-xl py-2 ${dir === "rtl" ? "pr-10 pl-4" : "pl-10 pr-4"} text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-primary/50 transition-all`}
-        />
-        <div
-          className={`absolute inset-y-0 ${dir === "rtl" ? "left-3" : "right-3"} hidden md:flex items-center text-[10px] text-zinc-500 font-mono bg-zinc-800/80 px-1.5 py-0.5 rounded border border-zinc-700 h-fit self-center`}
-        >
-          ⌘K
+    <header className="h-[76px] sticky top-0 z-20 px-4 sm:px-6 lg:px-9 flex items-center justify-between gap-4 border-b border-white/[0.055] bg-[#080d13]/80 backdrop-blur-2xl" dir={dir}>
+      <div className="min-w-0 flex-1 max-w-xl">
+        <div className="relative">
+          <Search size={16} className={`absolute top-1/2 -translate-y-1/2 text-slate-600 ${dir === "rtl" ? "right-4" : "left-4"}`} />
+          <input type="search" placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder}
+            className={`w-full h-10 rounded-xl border border-white/[0.07] bg-white/[0.035] hover:bg-white/[0.05] focus:bg-white/[0.055] focus:border-[#35d0c2]/40 text-[12px] text-slate-200 placeholder:text-slate-600 transition-all outline-none ${dir === "rtl" ? "pr-11 pl-4 text-right" : "pl-11 pr-4"}`} />
+          <kbd className={`hidden sm:block absolute top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md border border-white/[0.08] bg-white/[0.04] text-[9px] font-mono text-slate-600 ${dir === "rtl" ? "left-3" : "right-3"}`}>⌘ K</kbd>
         </div>
       </div>
 
-      {/* Utilities */}
-      <div className="flex items-center gap-4">
-        {/* API connection indicator */}
-        <div
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-medium transition-all ${
-            serverOnline
-              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-              : "bg-amber-500/10 border-amber-500/20 text-amber-400"
-          }`}
-        >
-          <span className="relative flex h-2 w-2">
-            <span
-              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                serverOnline ? "bg-emerald-400" : "bg-amber-400"
-              }`}
-            ></span>
-            <span
-              className={`relative inline-flex rounded-full h-2 w-2 ${
-                serverOnline ? "bg-emerald-500" : "bg-amber-500"
-              }`}
-            ></span>
-          </span>
-          <span>{serverOnline ? t.apiConnected : t.apiOffline}</span>
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg border border-white/[0.06] bg-white/[0.025]">
+          <span className={`w-1.5 h-1.5 rounded-full ${serverOnline ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,.65)]" : "bg-amber-400"}`} />
+          <span className="text-[10px] font-medium text-slate-500">{serverOnline ? t.apiConnected : t.apiOffline}</span>
         </div>
 
-        {/* Language switch button */}
-        <button
-          onClick={toggleLanguage}
-          className="p-2 rounded-xl bg-zinc-900/50 border border-border hover:border-zinc-800 text-zinc-400 hover:text-white transition-all flex items-center gap-1.5 text-xs font-bold font-mono"
-          title="Switch Language"
-        >
-          <Globe className="w-4 h-4 text-primary" />
-          <span>{language === "ar" ? "EN" : "AR"}</span>
+        <button onClick={toggleLanguage} title="Switch language" className="h-9 px-3 rounded-lg border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.07] text-slate-400 hover:text-[#75ded5] flex items-center gap-2 text-[10px] font-bold tracking-wider transition-colors">
+          <Globe size={15} /><span>{language === "ar" ? "EN" : "AR"}</span>
         </button>
 
-        {/* Notifications dropdown */}
         <div className="relative">
-          <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="p-2 rounded-xl bg-zinc-900/50 border border-border hover:border-zinc-800 text-zinc-400 hover:text-white transition-all relative"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1 left-1 bg-primary w-2 h-2 rounded-full pulse-glowing-indicator"></span>
+          <button onClick={() => setShowNotifications(!showNotifications)} aria-label={t.recentNotifications} className="w-9 h-9 rounded-lg border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.07] text-slate-400 hover:text-white flex items-center justify-center transition-colors">
+            <Bell size={16} />
           </button>
-
           <AnimatePresence>
-            {showNotifications && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 10 }}
-                className={`absolute ${dir === "rtl" ? "left-0" : "right-0"} mt-2 w-80 rounded-2xl glass-panel border border-border p-4 shadow-2xl z-50 text-right`}
-              >
-                <h4 className="font-bold text-sm text-white mb-3">{t.recentNotifications}</h4>
-                {notifications.length === 0 ? (
-                  <p className="py-6 text-center text-[11px] text-zinc-500">{t.noNotifications}</p>
-                ) : (
-                  <div className="space-y-3">
-                    {notifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className="p-2.5 rounded-xl bg-zinc-950/50 hover:bg-zinc-900 border border-transparent hover:border-border transition-all cursor-pointer"
-                      >
-                        <p className="text-xs text-zinc-200 leading-relaxed text-right">{n.text}</p>
-                        <span className="text-[10px] text-zinc-500 block mt-1 text-right">
-                          {n.time}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
+            {showNotifications && <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className={`absolute top-12 w-72 rounded-xl border border-white/10 bg-[#101923] p-4 shadow-2xl z-50 ${dir === "rtl" ? "left-0" : "right-0"}`}>
+              <h4 className="text-xs font-semibold text-slate-200 mb-2">{t.recentNotifications}</h4>
+              <p className="py-5 text-center text-[11px] text-slate-500">{t.noNotifications}</p>
+            </motion.div>}
           </AnimatePresence>
         </div>
 
-        <button
-            type="button"
-            onClick={signOut}
-            title={language === "ar" ? "تسجيل الخروج" : "Sign out"}
-            aria-label={language === "ar" ? "تسجيل الخروج" : "Sign out"}
-            className="p-2 rounded-xl bg-zinc-900/50 border border-border text-zinc-400 hover:text-rose-300 hover:border-rose-500/30 transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-        </button>
-
-        {/* User avatar menu */}
-        <div
-          className={`flex items-center gap-2.5 ${dir === "rtl" ? "border-r pr-4" : "border-l pl-4"} border-border cursor-pointer group`}
-        >
-          <div className="w-8 h-8 rounded-full overflow-hidden bg-primary/20 border border-primary/30 flex items-center justify-center text-white text-xs font-bold font-mono">
-            MK
-          </div>
-          <div className="hidden sm:block text-right">
-            <p className="text-xs font-bold text-white group-hover:text-zinc-200 transition-colors">
-              {t.userTitle}
-            </p>
-            <p className="text-[10px] text-zinc-500">{t.userRole}</p>
-          </div>
-          <ChevronDown className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors hidden sm:block" />
+        <div className={`hidden sm:flex items-center gap-2.5 ${dir === "rtl" ? "border-r pr-3" : "border-l pl-3"} border-white/[0.08]`}>
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e6c70] to-[#172b40] border border-[#35d0c2]/25 flex items-center justify-center text-[10px] font-bold text-[#a8f3ec]">MK</div>
+          <div className="hidden lg:block"><p className="text-[11px] font-semibold text-slate-200">{t.userTitle}</p><p className="text-[9px] text-slate-600 mt-0.5">{t.userRole}</p></div>
+          <ChevronDown size={13} className="text-slate-600" />
         </div>
+        <button type="button" onClick={signOut} title={language === "ar" ? "تسجيل الخروج" : "Sign out"} aria-label={language === "ar" ? "تسجيل الخروج" : "Sign out"} className="w-9 h-9 rounded-lg border border-white/[0.07] bg-white/[0.025] text-slate-500 hover:text-rose-300 hover:border-rose-400/25 hover:bg-rose-400/[0.06] flex items-center justify-center transition-colors">
+          <LogOut size={15} />
+        </button>
       </div>
     </header>
   );
