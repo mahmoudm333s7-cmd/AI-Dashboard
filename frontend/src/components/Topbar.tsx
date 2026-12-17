@@ -40,7 +40,7 @@ export default function Topbar() {
         <div className="relative">
           <Search size={16} className={`absolute top-1/2 -translate-y-1/2 text-slate-600 ${dir === "rtl" ? "right-4" : "left-4"}`} />
           <input type="search" placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder}
-            className={`w-full h-10 rounded-xl border border-white/[0.07] bg-white/[0.035] hover:bg-white/[0.05] focus:bg-white/[0.055] focus:border-[#35d0c2]/40 text-[12px] text-slate-200 placeholder:text-slate-600 transition-all outline-none ${dir === "rtl" ? "pr-11 pl-4 text-right" : "pl-11 pr-4"}`} />
+            className={`w-full h-10 rounded-xl border border-white/[0.07] bg-white/[0.035] hover:bg-white/[0.05] focus:bg-white/[0.055] focus:border-[#3B82F6]/40 text-[12px] text-slate-200 placeholder:text-slate-600 transition-all outline-none ${dir === "rtl" ? "pr-11 pl-4 text-right" : "pl-11 pr-4"}`} />
           <kbd className={`hidden sm:block absolute top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md border border-white/[0.08] bg-white/[0.04] text-[9px] font-mono text-slate-600 ${dir === "rtl" ? "left-3" : "right-3"}`}>⌘ K</kbd>
         </div>
       </div>
@@ -51,7 +51,7 @@ export default function Topbar() {
           <span className="text-[10px] font-medium text-slate-500">{serverOnline ? t.apiConnected : t.apiOffline}</span>
         </div>
 
-        <button onClick={toggleLanguage} title="Switch language" className="h-9 px-3 rounded-lg border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.07] text-slate-400 hover:text-[#75ded5] flex items-center gap-2 text-[10px] font-bold tracking-wider transition-colors">
+        <button onClick={toggleLanguage} title="Switch language" className="h-9 px-3 rounded-lg border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.07] text-slate-400 hover:text-[#93C5FD] flex items-center gap-2 text-[10px] font-bold tracking-wider transition-colors">
           <Globe size={15} /><span>{language === "ar" ? "EN" : "AR"}</span>
         </button>
 
@@ -68,7 +68,7 @@ export default function Topbar() {
         </div>
 
         <div className={`hidden sm:flex items-center gap-2.5 ${dir === "rtl" ? "border-r pr-3" : "border-l pl-3"} border-white/[0.08]`}>
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e6c70] to-[#172b40] border border-[#35d0c2]/25 flex items-center justify-center text-[10px] font-bold text-[#a8f3ec]">MK</div>
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#172b40] border border-[#3B82F6]/25 flex items-center justify-center text-[10px] font-bold text-[#DBEAFE]">MK</div>
           <div className="hidden lg:block"><p className="text-[11px] font-semibold text-slate-200">{t.userTitle}</p><p className="text-[9px] text-slate-600 mt-0.5">{t.userRole}</p></div>
           <ChevronDown size={13} className="text-slate-600" />
         </div>
