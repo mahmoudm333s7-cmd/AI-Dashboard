@@ -126,6 +126,8 @@ async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
         payload = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise OAuthProviderError("YouTube channel lookup is temporarily unavailable.") from exc
+    if not isinstance(payload, dict):
+        raise OAuthProviderError("YouTube returned an unexpected channel response.")
     items = payload.get("items", [])
     if not isinstance(items, list):
         raise OAuthProviderError("YouTube returned an unexpected channel response.")
