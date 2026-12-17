@@ -1,4 +1,4 @@
-"""Smoke test for the API surface that survives Phase 1.
+"""Smoke tests for the API surface that survives Phase 1.
 
 Runs against a throwaway SQLite file, so it needs no external services.
 """
@@ -71,3 +71,28 @@ def test_career_endpoints_are_gone(client, auth_headers):
 
 def test_metrics_require_auth(client):
     assert client.get("/api/v1/social/metrics").status_code == 401
+
+
+def test_cors_allows_configured_frontend_origin(client):
+    response = client.options(
+        "/api/v1/social/metrics",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert response.headers["access-control-allow-credentials"] == "true"
+
+
+def test_cors_rejects_unconfigured_origin(client):
+    response = client.options(
+        "/api/v1/social/metrics",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
