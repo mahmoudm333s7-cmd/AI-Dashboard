@@ -11,12 +11,14 @@ import {
   ApiError,
   getYouTubeGrowth,
   getYouTubeTopVideos,
+  getYouTubeVideoStatistics,
   listYouTubeOAuthConnections,
   syncYouTubeAnalytics,
   type AnalyticsInsight,
   type YouTubeGrowthResponse,
   type YouTubeOAuthConnection,
   type YouTubeTopVideo,
+  type YouTubeVideoStatistics,
 } from "@/lib/api";
 import { loadInsight, type DataSource } from "@/lib/data";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -41,6 +43,7 @@ export default function AnalyticsPage() {
   const [selectedConnectionId, setSelectedConnectionId] = useState<number | null>(null);
   const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
   const [topVideos, setTopVideos] = useState<YouTubeTopVideo[]>([]);
+  const [videoStatistics, setVideoStatistics] = useState<YouTubeVideoStatistics | null>(null);
   const [ownerLoading, setOwnerLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
@@ -104,21 +107,25 @@ export default function AnalyticsPage() {
     if (selectedConnectionId === null || !startDate || !endDate) {
       setGrowth(null);
       setTopVideos([]);
+      setVideoStatistics(null);
       return;
     }
     setOwnerLoading(true);
     setOwnerError(null);
     try {
-      const [growthResult, videoResult] = await Promise.all([
+      const [growthResult, videoResult, statisticsResult] = await Promise.all([
         getYouTubeGrowth(selectedConnectionId, startDate, endDate),
         getYouTubeTopVideos(selectedConnectionId, startDate, endDate),
+        getYouTubeVideoStatistics(selectedConnectionId, startDate, endDate),
       ]);
       setGrowth(growthResult);
       setTopVideos(videoResult.videos);
+      setVideoStatistics(statisticsResult);
     } catch (err) {
       setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
       setGrowth(null);
       setTopVideos([]);
+      setVideoStatistics(null);
     } finally {
       setOwnerLoading(false);
     }
@@ -361,6 +368,31 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                 </div>
+
+                {videoStatistics && videoStatistics.sample_size > 0 && (
+                  <div className="space-y-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">{isArabic ? "الملخص الإحصائي للفيديوهات" : "Video sample statistics"}</h3>
+                      <p className="text-[10px] text-zinc-500 mt-1">{videoStatistics.sample_scope}</p>
+                    </div>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { label: isArabic ? "متوسط المشاهدات" : "Average views", value: videoStatistics.views.average },
+                        { label: isArabic ? "وسيط المشاهدات" : "Median views", value: videoStatistics.views.median },
+                        { label: isArabic ? "الانحراف المعياري" : "Standard deviation", value: videoStatistics.views.standard_deviation },
+                        { label: isArabic ? "متوسط التفاعل العام" : "Public engagement avg.", value: videoStatistics.public_engagement_rate.average, suffix: "%" },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-xl border border-border bg-zinc-950/40 p-4">
+                          <p className="text-[10px] text-zinc-500">{item.label}</p>
+                          <p className="text-lg font-extrabold text-white mt-1">
+                            {item.value === null ? "—" : `${item.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${item.suffix ?? ""}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-zinc-500">{videoStatistics.note}</p>
+                  </div>
+                )}
 
                 <div className="space-y-3">
                   <h3 className="text-sm font-bold text-white">{isArabic ? "ملخص النمو الشهري" : "Monthly growth summary"}</h3>
