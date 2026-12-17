@@ -25,7 +25,7 @@ def test_empty_data_returns_null_statistics():
 
 
 def test_outlier_detection_and_trimmed_average():
-    result = describe([10, 11, 12, 13, 1000])
+    result = describe([10, 11, 12, 13, 1000], trim_fraction=0.2)
     assert result["outliers"] == [1000]
     assert result["trimmed_average"] == 12
 
