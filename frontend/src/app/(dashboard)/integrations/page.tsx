@@ -116,6 +116,12 @@ export default function IntegrationsPage() {
   };
 
   const disconnectYoutube = async (connectionId: number) => {
+    const confirmed = window.confirm(
+      isArabic
+        ? "فصل القناة سيحذف بيانات التحليلات المستوردة المرتبطة بها من المنصة. هل تريد المتابعة؟"
+        : "Disconnecting this channel will delete its imported analytics history from the platform. Continue?",
+    );
+    if (!confirmed) return;
     setDisconnectingId(connectionId);
     setError(null);
     try {
