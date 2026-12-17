@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Zap,
   CheckSquare,
+  Youtube,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -25,19 +26,18 @@ interface SidebarProps {
 export default function Sidebar({ onToggleCollapse }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
-  const { t, dir } = useLanguage();
+  const { t, dir, language } = useLanguage();
 
   const toggleCollapse = () => {
     const nextState = !isCollapsed;
     setIsCollapsed(nextState);
-    if (onToggleCollapse) {
-      onToggleCollapse(nextState);
-    }
+    if (onToggleCollapse) onToggleCollapse(nextState);
   };
 
   const navItems = [
     { name: t.navHome, path: "/dashboard", icon: LayoutDashboard },
     { name: t.navAnalytics, path: "/analytics", icon: BarChart3 },
+    { name: language === "ar" ? "قنوات YouTube" : "YouTube Channels", path: "/youtube", icon: Youtube },
     { name: t.navStudio, path: "/content", icon: PenTool },
     { name: t.navAssistant, path: "/assistant", icon: MessageSquare },
     { name: t.navIntegrations, path: "/integrations", icon: Share2 },
@@ -54,7 +54,6 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
       className={`hidden md:flex flex-col h-screen fixed ${sidebarPos} top-0 border-border glass-panel z-30`}
       dir={dir}
     >
-      {/* Brand Header */}
       <div className="flex items-center justify-between p-4 border-b border-border h-16">
         <AnimatePresence mode="wait">
           {!isCollapsed ? (
@@ -72,70 +71,30 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
               </span>
             </motion.div>
           ) : (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="w-full flex justify-center text-primary"
-            >
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full flex justify-center text-primary">
               <Zap className="w-6 h-6 pulse-glowing-indicator" />
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Collapse Button */}
         {!isCollapsed && (
-          <button
-            onClick={toggleCollapse}
-            className="p-1 rounded-md hover:bg-zinc-800 border border-transparent hover:border-border text-zinc-400 hover:text-white transition-all"
-          >
-            {dir === "rtl" ? (
-              <ChevronRight className="w-4 h-4" />
-            ) : (
-              <ChevronLeft className="w-4 h-4" />
-            )}
+          <button onClick={toggleCollapse} className="p-1 rounded-md hover:bg-zinc-800 border border-transparent hover:border-border text-zinc-400 hover:text-white transition-all">
+            {dir === "rtl" ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         )}
       </div>
 
-      {/* Navigation Items */}
       <div className="flex-1 py-6 px-3 space-y-1.5 overflow-y-auto">
         {navItems.map((item) => {
-          const isActive = pathname === item.path;
+          const isActive = pathname === item.path || (item.path === "/youtube" && pathname.startsWith("/youtube"));
           const Icon = item.icon;
-
           return (
             <Link key={item.path} href={item.path}>
-              <div
-                className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all group ${
-                  isActive
-                    ? "text-white font-medium"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50"
-                }`}
-              >
-                {/* Active Indicator Glow */}
-                {isActive && (
-                  <motion.div
-                    layoutId="active-nav-glow"
-                    className="absolute inset-0 bg-primary/10 rounded-xl border border-primary/20 -z-10"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                )}
-
-                <Icon
-                  className={`w-5 h-5 transition-transform group-hover:scale-105 shrink-0 ${
-                    isActive ? "text-primary" : "text-zinc-400 group-hover:text-zinc-300"
-                  }`}
-                />
-
+              <div className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all group ${isActive ? "text-white font-medium" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50"}`}>
+                {isActive && <motion.div layoutId="active-nav-glow" className="absolute inset-0 bg-primary/10 rounded-xl border border-primary/20 -z-10" transition={{ type: "spring", stiffness: 380, damping: 30 }} />}
+                <Icon className={`w-5 h-5 transition-transform group-hover:scale-105 shrink-0 ${isActive ? "text-primary" : "text-zinc-400 group-hover:text-zinc-300"}`} />
                 <AnimatePresence mode="wait">
                   {!isCollapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }}
-                      className="text-xs select-none truncate"
-                    >
+                    <motion.span initial={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }} className="text-xs select-none truncate">
                       {item.name}
                     </motion.span>
                   )}
@@ -146,18 +105,10 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
         })}
       </div>
 
-      {/* Collapsed Restore Button */}
       {isCollapsed && (
         <div className="p-4 border-t border-border flex justify-center">
-          <button
-            onClick={toggleCollapse}
-            className="p-1.5 rounded-md hover:bg-zinc-800 border border-border text-zinc-400 hover:text-white transition-all"
-          >
-            {dir === "rtl" ? (
-              <ChevronLeft className="w-4 h-4" />
-            ) : (
-              <ChevronRight className="w-4 h-4" />
-            )}
+          <button onClick={toggleCollapse} className="p-1.5 rounded-md hover:bg-zinc-800 border border-border text-zinc-400 hover:text-white transition-all">
+            {dir === "rtl" ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
         </div>
       )}
