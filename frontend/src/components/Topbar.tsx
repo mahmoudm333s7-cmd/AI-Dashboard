@@ -10,13 +10,8 @@ import { useLanguage } from "@/lib/LanguageContext";
 export default function Topbar() {
   const [serverOnline, setServerOnline] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
   const router = useRouter();
   const { language, setLanguage, t, dir } = useLanguage();
-
-  useEffect(() => {
-    setAuthenticated(Boolean(getAuthToken()));
-  }, []);
 
   const signOut = () => {
     clearAuthToken();
@@ -150,8 +145,7 @@ export default function Topbar() {
           </AnimatePresence>
         </div>
 
-        {authenticated && (
-          <button
+        <button
             type="button"
             onClick={signOut}
             title={language === "ar" ? "تسجيل الخروج" : "Sign out"}
@@ -159,8 +153,7 @@ export default function Topbar() {
             className="p-2 rounded-xl bg-zinc-900/50 border border-border text-zinc-400 hover:text-rose-300 hover:border-rose-500/30 transition-colors"
           >
             <LogOut className="w-4 h-4" />
-          </button>
-        )}
+        </button>
 
         {/* User avatar menu */}
         <div
