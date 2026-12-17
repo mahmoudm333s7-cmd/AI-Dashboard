@@ -7,7 +7,7 @@ from app.models import models  # noqa: F401
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
-database_url = settings.DATABASE_URL.replace('+aiosqlite', '').replace('+asyncpg', '')
+database_url = settings.DATABASE_URL.replace('+aiosqlite', '').replace('+asyncpg', '+psycopg')
 config.set_main_option('sqlalchemy.url', database_url)
 target_metadata = Base.metadata
 
