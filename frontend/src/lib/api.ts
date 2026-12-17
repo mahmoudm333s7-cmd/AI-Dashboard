@@ -21,6 +21,45 @@ export class ApiError extends Error {
   get isNetworkError(): boolean { return this.status === null; }
 }
 
+
+export interface PostMetric {
+  id: number;
+  platform: string;
+  post_id: string;
+  title: string;
+  content_snippet: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  sentiment: string;
+  published_at: string;
+  synced_at: string;
+}
+
+export interface SocialConnection {
+  id: number;
+  platform: string;
+  account_name: string;
+  account_avatar: string;
+  connected_at: string;
+}
+
+export interface AIMemory {
+  id: number;
+  key: string;
+  value: string;
+  updated_at: string;
+}
+
+export interface AnalyticsInsight {
+  why_successful: string;
+  why_failed: string;
+  what_to_publish_next: string;
+  suggested_hashtags: string[];
+  optimal_posting_time: string;
+}
+
 let csrfTokenCache: string | null = null;
 
 export function getAuthToken(): string | null {
