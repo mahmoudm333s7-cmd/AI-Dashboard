@@ -16,6 +16,7 @@ from app.models.models import (
     YouTubeSyncRun,
     YouTubeVideoPeriodMetric,
 )
+from app.services.statistics_service import describe, public_engagement_rate
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
     sync_youtube_reports,
@@ -297,3 +298,42 @@ async def list_sync_runs(
         }
         for item in result.scalars().all()
     ]
+
+
+
+@router.get("/{connection_id}/statistics")
+async def get_video_statistics(
+    connection_id: int,
+    start_date: date,
+    end_date: date,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _owned_connection(db, current_user.id, connection_id)
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
+    result = await db.execute(
+        select(YouTubeVideoPeriodMetric).where(
+            YouTubeVideoPeriodMetric.connection_id == connection_id,
+            YouTubeVideoPeriodMetric.user_id == current_user.id,
+            YouTubeVideoPeriodMetric.period_start == start_date,
+            YouTubeVideoPeriodMetric.period_end == end_date,
+        ).order_by(YouTubeVideoPeriodMetric.views.desc())
+    )
+    records = result.scalars().all()
+    engagement_rates = [
+        public_engagement_rate(views=item.views, likes=item.likes, comments=item.comments)
+        for item in records
+    ]
+    return {
+        "connection_id": connection_id,
+        "period_start": start_date,
+        "period_end": end_date,
+        "sample_size": len(records),
+        "sample_scope": "Up to the top 50 videos returned by the YouTube Analytics report for this period.",
+        "views": describe([item.views for item in records]),
+        "likes": describe([item.likes for item in records]),
+        "comments": describe([item.comments for item in records]),
+        "public_engagement_rate": describe(engagement_rates),
+        "note": "Average and Median describe the returned video sample, not every video ever published. Public Engagement Rate is (likes + comments) / views * 100 and is not a YouTube Studio metric.",
+    }
