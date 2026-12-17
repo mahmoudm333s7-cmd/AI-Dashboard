@@ -32,9 +32,12 @@ def auth_headers(client):
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Smoke Test"},
     )
+    csrf_response = client.get("/api/v1/auth/csrf")
+    csrf = csrf_response.json()["csrf_token"]
     response = client.post(
         "/api/v1/auth/login",
         data={"username": email, "password": password},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
     )
     assert response.status_code == 200, response.text
     token = response.cookies.get("access_token")
