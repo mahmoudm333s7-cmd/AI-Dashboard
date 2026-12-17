@@ -104,12 +104,7 @@ export default function AnalyticsPage() {
   }, [t.errorTitle]);
 
   const loadOwnerAnalytics = useCallback(async () => {
-    if (selectedConnectionId === null || !startDate || !endDate) {
-      setGrowth(null);
-      setTopVideos([]);
-      setVideoStatistics(null);
-      return;
-    }
+    if (selectedConnectionId === null || !startDate || !endDate) return;
     setOwnerLoading(true);
     setOwnerError(null);
     try {
@@ -291,7 +286,9 @@ export default function AnalyticsPage() {
         </div>
 
         {!youtubeConnections.length ? (
-          <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 p-8 text-center space-y-3">
+          <div className="space-y-3">
+            {ownerError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{ownerError}</p>}
+            <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 p-8 text-center space-y-3">
             <Link2 className="mx-auto h-8 w-8 text-zinc-500" />
             <p className="text-sm font-bold text-white">
               {isArabic ? "لا توجد قناة مرتبطة بعد" : "No YouTube channel connected yet"}
@@ -304,6 +301,7 @@ export default function AnalyticsPage() {
             <Link href="/integrations" className="inline-flex rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
               {isArabic ? "الانتقال إلى ربط الحسابات" : "Go to account connections"}
             </Link>
+            </div>
           </div>
         ) : (
           <>
@@ -377,9 +375,9 @@ export default function AnalyticsPage() {
                     </div>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       {[
-                        { label: isArabic ? "متوسط المشاهدات" : "Average views", value: videoStatistics.views.average },
-                        { label: isArabic ? "وسيط المشاهدات" : "Median views", value: videoStatistics.views.median },
-                        { label: isArabic ? "الانحراف المعياري" : "Standard deviation", value: videoStatistics.views.standard_deviation },
+                        { label: isArabic ? "متوسط المشاهدات" : "Average views", value: videoStatistics.views.average, suffix: "" },
+                        { label: isArabic ? "وسيط المشاهدات" : "Median views", value: videoStatistics.views.median, suffix: "" },
+                        { label: isArabic ? "الانحراف المعياري" : "Standard deviation", value: videoStatistics.views.standard_deviation, suffix: "" },
                         { label: isArabic ? "متوسط التفاعل العام" : "Public engagement avg.", value: videoStatistics.public_engagement_rate.average, suffix: "%" },
                       ].map((item) => (
                         <div key={item.label} className="rounded-xl border border-border bg-zinc-950/40 p-4">
