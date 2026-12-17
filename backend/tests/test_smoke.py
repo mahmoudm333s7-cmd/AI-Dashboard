@@ -126,3 +126,9 @@ def test_voice_endpoint_is_explicitly_unavailable_until_integrated(client, auth_
     )
     assert response.status_code == 503
     assert "transcription provider" in response.json()["detail"]
+
+
+def test_oauth2_openapi_login_url_is_versioned(client):
+    schema = client.get("/openapi.json").json()
+    scheme = schema["components"]["securitySchemes"]["OAuth2PasswordBearer"]
+    assert scheme["flows"]["password"]["tokenUrl"] == "/api/v1/auth/login"

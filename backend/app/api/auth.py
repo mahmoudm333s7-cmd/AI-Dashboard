@@ -12,7 +12,7 @@ from app.schemas.schemas import UserCreate, UserOut, Token
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 # OAuth2 scheme expects absolute path for tokenUrl
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 async def get_current_user(
     token: str = Depends(oauth2_scheme),
