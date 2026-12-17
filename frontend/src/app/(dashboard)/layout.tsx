@@ -8,14 +8,11 @@ import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
 import { useLanguage } from "@/lib/LanguageContext";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accessChecked, setAccessChecked] = useState(false);
   const router = useRouter();
+  const { dir, language } = useLanguage();
 
   useEffect(() => {
     let active = true;
@@ -24,9 +21,7 @@ export default function DashboardLayout({
         await apiRequest("/auth/me");
         if (active) setAccessChecked(true);
         return;
-      } catch {
-        // No valid cookie session; check demo access next.
-      }
+      } catch { /* Fall through to explicit demo access. */ }
       if (await isDemoEnabled()) {
         if (active) setAccessChecked(true);
         return;
@@ -37,42 +32,29 @@ export default function DashboardLayout({
       }
     };
     void verifyAccess();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [router]);
 
-  const { dir } = useLanguage();
-
   if (!accessChecked) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-zinc-400">
-        Checking your session…
-      </div>
-    );
+    return <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 text-sm text-slate-500">
+      <div className="w-9 h-9 rounded-xl border border-primary/25 bg-primary/10 flex items-center justify-center text-primary animate-pulse">✳</div>
+      <span>{language === "ar" ? "جارٍ التحقق من الجلسة..." : "Verifying your session..."}</span>
+    </div>;
   }
+
   const paddingStyle = dir === "rtl"
-    ? (sidebarCollapsed ? "md:pr-[72px] md:pl-0" : "md:pr-[240px] md:pl-0")
-    : (sidebarCollapsed ? "md:pl-[72px] md:pr-0" : "md:pl-[240px] md:pr-0");
+    ? (sidebarCollapsed ? "md:pr-[76px] md:pl-0" : "md:pr-[256px] md:pl-0")
+    : (sidebarCollapsed ? "md:pl-[76px] md:pr-0" : "md:pl-[256px] md:pr-0");
 
   return (
     <div className="min-h-screen bg-background relative bg-grid-pattern bg-radial-mesh" dir={dir}>
-      {/* Sidebar */}
-      <Sidebar onToggleCollapse={(collapsed) => setSidebarCollapsed(collapsed)} />
-
-      {/* Main content body - slides based on sidebar width */}
-      <div 
-        className={`min-h-screen flex flex-col transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] ${paddingStyle}`}
-      >
-        {/* Topbar */}
+      <Sidebar onToggleCollapse={setSidebarCollapsed} />
+      <div className={`min-h-screen flex flex-col transition-[padding] duration-300 ease-out pb-[76px] md:pb-0 ${paddingStyle}`}>
         <Topbar />
-
-        {/* Viewport content */}
-        <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-9 lg:py-9">
           {children}
         </main>
       </div>
     </div>
   );
 }
-
