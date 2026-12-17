@@ -21,6 +21,7 @@ from app.models.models import User, YouTubeOAuthConnection, YouTubeOAuthState
 from app.services.youtube_oauth_service import (
     OAuthProviderError,
     build_authorization_url,
+    create_pkce_pair,
     decrypt_token,
     encrypt_token,
     exchange_authorization_code,
@@ -58,14 +59,16 @@ async def start_youtube_authorization(
         delete(YouTubeOAuthState).where(YouTubeOAuthState.expires_at < now)
     )
     raw_state = secrets.token_urlsafe(32)
+    code_verifier, code_challenge = create_pkce_pair()
     db.add(YouTubeOAuthState(
         user_id=current_user.id,
         state_hash=hashlib.sha256(raw_state.encode("utf-8")).hexdigest(),
+        code_verifier_encrypted=encrypt_token(code_verifier),
         expires_at=now + timedelta(minutes=10),
     ))
     await db.flush()
     return {
-        "authorization_url": build_authorization_url(raw_state),
+        "authorization_url": build_authorization_url(raw_state, code_challenge),
         "expires_in": 600,
         "scopes": [
             "https://www.googleapis.com/auth/youtube.readonly",
@@ -99,6 +102,10 @@ async def youtube_oauth_callback(
         expiry = expiry.replace(tzinfo=timezone.utc)
     if expiry <= now:
         return _frontend_result("expired_state")
+    try:
+        code_verifier = decrypt_token(state_row.code_verifier_encrypted)
+    except (ValueError, RuntimeError):
+        return _frontend_result("invalid_state")
 
     # Consume state atomically before making any provider request; callbacks are one-time.
     consumed = await db.execute(
@@ -120,7 +127,7 @@ async def youtube_oauth_callback(
         return _frontend_result("user_unavailable")
 
     try:
-        token_payload = await exchange_authorization_code(code)
+        token_payload = await exchange_authorization_code(code, code_verifier)
         access_token = token_payload["access_token"]
         channels = await fetch_owned_channels(access_token)
     except OAuthProviderError:
@@ -139,7 +146,11 @@ async def youtube_oauth_callback(
         return _frontend_result("insufficient_scope")
 
     refresh_token = token_payload.get("refresh_token")
-    expires_at = now + timedelta(seconds=max(0, int(token_payload.get("expires_in", 3600))))
+    try:
+        expires_in = max(0, int(token_payload.get("expires_in", 3600)))
+    except (TypeError, ValueError):
+        expires_in = 3600
+    expires_at = now + timedelta(seconds=expires_in)
     saved = 0
 
     for channel in channels:
