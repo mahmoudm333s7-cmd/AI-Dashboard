@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Linkedin, Youtube, Instagram, Facebook } from "@/components/BrandIcons";
-import { ApiError, type SocialConnection } from "@/lib/api";
+import { ApiError, apiRequest, getAuthToken, type SocialConnection, type YouTubeOAuthConnection } from "@/lib/api";
 import { loadConnections } from "@/lib/data";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -29,6 +29,10 @@ interface PlatformRow {
 
 export default function IntegrationsPage() {
   const [connections, setConnections] = useState<SocialConnection[]>([]);
+  const [youtubeConnections, setYoutubeConnections] = useState<YouTubeOAuthConnection[]>([]);
+  const [connectingYoutube, setConnectingYoutube] = useState(false);
+  const [disconnectingId, setDisconnectingId] = useState<number | null>(null);
+  const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [n8nWebhook, setN8nWebhook] = useState("");
   const [n8nSaved, setN8nSaved] = useState(false);
@@ -51,6 +55,54 @@ export default function IntegrationsPage() {
       cancelled = true;
     };
   }, [t.errorTitle]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!getAuthToken()) return;
+    apiRequest<YouTubeOAuthConnection[]>("/oauth/youtube/connections")
+      .then((items) => {
+        if (!cancelled) setYoutubeConnections(items);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : t.errorTitle);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t.errorTitle]);
+
+  const connectYoutube = async () => {
+    if (!getAuthToken()) {
+      window.location.assign(`/login?next=${encodeURIComponent("/integrations")}`);
+      return;
+    }
+    setConnectingYoutube(true);
+    setError(null);
+    try {
+      const result = await apiRequest<{ authorization_url: string }>("/oauth/youtube/authorize", {
+        method: "POST",
+      });
+      window.location.assign(result.authorization_url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.errorTitle);
+      setConnectingYoutube(false);
+    }
+  };
+
+  const disconnectYoutube = async (connectionId: number) => {
+    setDisconnectingId(connectionId);
+    setError(null);
+    try {
+      await apiRequest(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
+      setYoutubeConnections((items) => items.filter((item) => item.id !== connectionId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.errorTitle);
+    } finally {
+      setDisconnectingId(null);
+    }
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -77,7 +129,7 @@ export default function IntegrationsPage() {
         ? "تحليل قناة عامة من رابط أو @handle، ثم مؤشرات محسوبة من بيانات YouTube."
         : "Analyze a public channel from a link or @handle, with metrics computed from YouTube data.",
       status: "not_connected",
-      reason: t.reasonYoutube,
+      reason: isArabic\n        ? "اربط قناتك عبر Google OAuth بصلاحيات قراءة فقط لتحصل على تحليلات مالك القناة."\n        : "Connect through Google OAuth with read-only permissions for owner-authorized channel analytics.",
       icon: Youtube,
       color: "#ff0000",
     },
@@ -153,6 +205,12 @@ export default function IntegrationsPage() {
         </div>
       )}
 
+      {connectionNotice && (
+        <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+          {connectionNotice}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-5">
           <div className="flex items-center gap-2 mb-2">
@@ -163,7 +221,7 @@ export default function IntegrationsPage() {
           <div className="space-y-4">
             {platforms.map((plat) => {
               const Icon = plat.icon;
-              const isConnected = connections.some((c) => c.platform === plat.id);
+              const isConnected = plat.id === "youtube"\n                ? youtubeConnections.length > 0\n                : connections.some((c) => c.platform === plat.id);
               const statusLabel = isConnected
                 ? t.statusConnected
                 : plat.status === "not_connected"
@@ -210,16 +268,69 @@ export default function IntegrationsPage() {
 
                   <button
                     type="button"
-                    disabled
-                    aria-disabled="true"
-                    className="px-4 py-2 rounded-xl text-xs font-bold shrink-0 min-w-[96px] bg-zinc-900 border border-border text-zinc-500 cursor-not-allowed"
+                    disabled={plat.id !== "youtube" || connectingYoutube}
+                    onClick={plat.id === "youtube" ? connectYoutube : undefined}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 min-w-[96px] border transition-colors ${
+                      plat.id === "youtube"
+                        ? "bg-red-500/10 border-red-500/30 text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
+                        : "bg-zinc-900 border-border text-zinc-500 cursor-not-allowed"
+                    }`}
                   >
-                    {statusLabel}
+                    {plat.id === "youtube"
+                      ? connectingYoutube
+                        ? (isArabic ? "جاري التحويل..." : "Redirecting…")
+                        : isConnected
+                          ? (isArabic ? "إضافة قناة" : "Add channel")
+                          : (isArabic ? "ربط YouTube" : "Connect YouTube")
+                      : statusLabel}
                   </button>
                 </div>
               );
             })}
           </div>
+
+          {youtubeConnections.length > 0 && (
+            <div className="rounded-2xl border border-border glass-panel p-5 space-y-3">
+              <h4 className="font-bold text-sm text-white">
+                {isArabic ? "قنوات YouTube المرتبطة" : "Connected YouTube channels"}
+              </h4>
+              {youtubeConnections.map((channel) => (
+                <div key={channel.id} className="flex items-center justify-between gap-3 rounded-xl bg-zinc-950/50 border border-border/60 p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {channel.account_avatar ? (
+                      // Provider thumbnails are public channel metadata.
+                      <img src={channel.account_avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-red-500/10 flex items-center justify-center"><Youtube className="w-4 h-4 text-red-400" /></div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">{channel.account_name ?? channel.external_account_id}</p>
+                      <p className="text-[10px] text-zinc-500">
+                        {channel.status === "active"
+                          ? (isArabic ? "مزامنة خلفية متاحة" : "Background access available")
+                          : (isArabic ? "جلسة مؤقتة — قد تحتاج لإعادة الربط" : "Limited session — reconnect may be required")}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={disconnectingId === channel.id}
+                    onClick={() => disconnectYoutube(channel.id)}
+                    className="text-[10px] font-bold text-rose-300 hover:text-rose-200 border border-rose-500/25 rounded-lg px-3 py-2 disabled:opacity-50"
+                  >
+                    {disconnectingId === channel.id
+                      ? (isArabic ? "جارٍ الفصل..." : "Disconnecting…")
+                      : (isArabic ? "فصل" : "Disconnect")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[10px] text-zinc-500 leading-relaxed">
+            {isArabic
+              ? "نطلب صلاحيات قراءة فقط. لا يمكن للمنصة نشر الفيديوهات أو تعديل القناة."
+              : "Read-only permissions only. The platform cannot publish videos or modify your channel."}
+          </p>
         </div>
 
         <div className="space-y-5">
