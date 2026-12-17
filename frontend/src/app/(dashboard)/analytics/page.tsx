@@ -352,18 +352,23 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="rounded-xl border border-border bg-zinc-950/40 p-4 space-y-3">
-                    <h3 className="text-sm font-bold text-white">{isArabic ? "صافي المشتركين يوميًا" : "Daily net subscribers"}</h3>
+                    <h3 className="text-sm font-bold text-white">{isArabic ? "التغير التراكمي في صافي المشتركين" : "Cumulative net subscriber change"}</h3>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={growth.daily}>
+                        <LineChart data={growth.daily}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
                           <XAxis dataKey="date" tick={{ fill: "#a1a1aa", fontSize: 10 }} minTickGap={28} />
                           <YAxis tick={{ fill: "#a1a1aa", fontSize: 10 }} />
                           <Tooltip contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 10 }} />
-                          <Bar dataKey="net_subscribers" fill="#39ff14" radius={[3, 3, 0, 0]} />
-                        </BarChart>
+                          <Line type="monotone" dataKey="cumulative_net_subscriber_change" stroke="#39ff14" strokeWidth={2} dot={false} connectNulls={false} />
+                        </LineChart>
                       </ResponsiveContainer>
                     </div>
+                    <p className="text-[10px] text-zinc-500">
+                      {isArabic
+                        ? "هذا صافي التغير منذ أقدم يوم محفوظ، وليس إجمالي عدد المشتركين. يتوقف الخط عند فجوات بيانات المشتركين."
+                        : "This is net change since the earliest stored day, not the channel's total subscriber count. The line stops at subscriber-data gaps."}
+                    </p>
                   </div>
                 </div>
 
