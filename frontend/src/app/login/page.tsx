@@ -1,0 +1,73 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiRequest, setAuthToken } from "@/lib/api";
+
+function safeNextPath(): string {
+  const candidate = new URLSearchParams(window.location.search).get("next");
+  return candidate && candidate.startsWith("/") && !candidate.startsWith("//")
+    ? candidate
+    : "/dashboard";
+}
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const body = new URLSearchParams({ username: email, password });
+      const result = await apiRequest<{ access_token: string }>("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      setAuthToken(result.access_token);
+      router.replace(safeNextPath());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign in failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen bg-background bg-grid-pattern flex items-center justify-center px-5 py-12">
+      <div className="w-full max-w-md rounded-3xl border border-border glass-panel p-8 space-y-7">
+        <div className="space-y-2 text-center">
+          <p className="text-xs uppercase tracking-[0.25em] text-primary font-bold">AI Dashboard</p>
+          <h1 className="text-3xl font-extrabold text-white">Welcome back</h1>
+          <p className="text-sm text-zinc-400">Sign in to access your connected accounts and analytics.</p>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-2">
+            <span className="text-xs font-bold text-zinc-300">Email</span>
+            <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-primary/60" />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-xs font-bold text-zinc-300">Password</span>
+            <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-border bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-primary/60" />
+          </label>
+          {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">{error}</p>}
+          <button disabled={busy} className="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50">
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+        <p className="text-center text-xs text-zinc-400">
+          Don't have an account? <Link className="font-bold text-primary hover:underline" href="/register">Create one</Link>
+        </p>
+        <Link href="/" className="block text-center text-xs text-zinc-500 hover:text-white">Back to home</Link>
+      </div>
+    </main>
+  );
+}
