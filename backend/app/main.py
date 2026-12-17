@@ -52,4 +52,4 @@ app.include_router(youtube_analytics.router, prefix="/api/v1")
 
 @app.get("/")
 async def root():
-    return {"message": "AI Dashboard API is running", "version": "0.2.0"}
+    return {"message": "AI Dashboard API is running", "version": "0.3.0"}
