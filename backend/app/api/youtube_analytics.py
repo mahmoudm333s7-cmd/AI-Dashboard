@@ -51,9 +51,11 @@ async def sync_channel_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
-    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
-    selected_end = end_date or yesterday
-    if selected_end > yesterday:
+    today = datetime.now(timezone.utc).date()
+    latest_allowed_date = today - timedelta(days=1)
+    default_end_date = today - timedelta(days=3)
+    selected_end = end_date or default_end_date
+    if selected_end > latest_allowed_date:
         raise HTTPException(
             status_code=422,
             detail="end_date must be yesterday or earlier; current-day analytics may be incomplete.",
