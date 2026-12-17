@@ -31,4 +31,4 @@ A multi-user, read-only social analytics SaaS. Users sign up, connect eligible a
 - Separate Shorts and long-form comparisons where reliable classification exists.
 
 ## Current delivery boundary
-This branch adds the policy, architecture contract, and tested statistics core. OAuth, persistent analytics ingestion, scheduled jobs, and dashboard wiring remain separate implementation slices because they require migrations, provider consent setup, and integration tests. No secret or token is committed.
+The current feature branches include the tested statistics core, account registration/login UI, protected dashboard routing, and owner-consented YouTube OAuth linking with state, PKCE, encrypted credentials, account listing, and disconnect. OAuth is not live-tested until Google Cloud credentials and a matching redirect URI are configured. Persistent analytics ingestion, scheduled jobs, growth dashboards, and AI insights remain future slices. The app currently creates tables through SQLAlchemy `create_all`; production migrations and secure HttpOnly sessions are still required. No secret or token is committed.
