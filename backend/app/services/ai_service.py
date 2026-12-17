@@ -33,7 +33,7 @@ class AIService:
 
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{AIService.GEMINI_MODEL}:generateContent"
+            f"{settings.GEMINI_MODEL}:generateContent"
         )
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
