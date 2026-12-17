@@ -132,3 +132,40 @@ def test_oauth2_openapi_login_url_is_versioned(client):
     schema = client.get("/openapi.json").json()
     scheme = schema["components"]["securitySchemes"]["OAuth2PasswordBearer"]
     assert scheme["flows"]["password"]["tokenUrl"] == "/api/v1/auth/login"
+
+
+def test_youtube_oauth_authorization_requires_auth(client):
+    assert client.post("/api/v1/oauth/youtube/authorize").status_code == 401
+
+
+def test_youtube_oauth_authorization_requires_server_configuration(client, auth_headers):
+    response = client.post("/api/v1/oauth/youtube/authorize", headers=auth_headers)
+    assert response.status_code == 503
+    assert "not configured" in response.json()["detail"]
+
+
+def test_youtube_oauth_connections_are_user_scoped_and_empty(client, auth_headers):
+    response = client.get("/api/v1/oauth/youtube/connections", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_youtube_oauth_token_encryption_round_trip(monkeypatch):
+    from cryptography.fernet import Fernet
+    from app.core.config import settings
+    from app.services.youtube_oauth_service import encrypt_token, decrypt_token
+
+    monkeypatch.setattr(settings, "OAUTH_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    token = "provider-access-token-do-not-expose"
+    encrypted = encrypt_token(token)
+    assert encrypted != token
+    assert decrypt_token(encrypted) == token
+
+
+def test_youtube_oauth_invalid_encryption_key_fails_closed(monkeypatch):
+    from app.core.config import settings
+    from app.services.youtube_oauth_service import encrypt_token
+
+    monkeypatch.setattr(settings, "OAUTH_TOKEN_ENCRYPTION_KEY", "not-a-fernet-key")
+    with pytest.raises(RuntimeError):
+        encrypt_token("sensitive-token")
