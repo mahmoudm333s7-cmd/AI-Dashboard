@@ -1,5 +1,4 @@
 import json
-import re
 from typing import Any
 
 import httpx
@@ -20,8 +19,6 @@ class AIService:
     in this phase; other configured provider keys are intentionally not treated
     as working integrations.
     """
-
-    GEMINI_MODEL = "gemini-2.5-flash"
 
     @staticmethod
     async def _gemini_json(prompt: str) -> dict[str, Any]:
