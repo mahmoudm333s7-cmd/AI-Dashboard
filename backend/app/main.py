@@ -19,6 +19,7 @@ from app.models.models import (
     YouTubeVideoPeriodMetric,
     YouTubeSyncRun,
     YouTubeAIInsight,
+    SecurityAuditEvent,
 )
 
 app = FastAPI(title="AI Dashboard API", version="0.3.0")
