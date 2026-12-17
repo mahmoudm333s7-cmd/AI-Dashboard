@@ -8,6 +8,7 @@ import hmac
 from ..core.database import get_db
 from ..core.security import verify_password, get_password_hash, create_access_token, decode_access_token
 from app.core.config import settings
+from app.core.audit import record_security_event
 from app.models.models import User
 from app.schemas.schemas import UserCreate, UserOut
 
@@ -90,6 +91,7 @@ async def register(request: Request, user_in: UserCreate, db: AsyncSession = Dep
     )
     db.add(db_user)
     await db.flush()
+    await record_security_event(db, request, "auth.registered", user_id=db_user.id)
     await db.commit()
     return db_user
 
@@ -105,10 +107,16 @@ async def login(
     result = await db.execute(select(User).filter(User.email == form_data.username))
     user = result.scalars().first()
     if not user or not verify_password(form_data.password, user.hashed_password):
+        await record_security_event(db, request, "auth.login_failed", details={"reason": "invalid_credentials"})
+        await db.commit()
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if not getattr(user, "is_active", True):
+        await record_security_event(db, request, "auth.login_failed", user_id=user.id, details={"reason": "inactive_account"})
+        await db.commit()
         raise HTTPException(status_code=401, detail="Inactive user")
     csrf_token = _set_session_cookies(response, create_access_token(subject=user.id))
+    await record_security_event(db, request, "auth.login_succeeded", user_id=user.id)
+    await db.commit()
     return {"authenticated": True, "token_type": "cookie", "csrf_token": csrf_token}
 
 
@@ -130,8 +138,10 @@ async def get_csrf_token(request: Request, response: Response):
 
 
 @router.post("/logout")
-async def logout(response: Response, current_user: User = Depends(get_current_user)):
+async def logout(request: Request, response: Response, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     _clear_session_cookies(response)
+    await record_security_event(db, request, "auth.logout", user_id=current_user.id)
+    await db.commit()
     return {"authenticated": False, "message": "Signed out."}
 
 
