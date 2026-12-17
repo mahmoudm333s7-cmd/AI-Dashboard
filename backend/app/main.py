@@ -13,6 +13,7 @@ from app.models.models import (
     AIChatLog,
     YouTubeOAuthState,
     YouTubeOAuthConnection,
+    YouTubeChannelMetadata,
     YouTubeDailyAnalytics,
     YouTubeVideoPeriodMetric,
     YouTubeSyncRun,
