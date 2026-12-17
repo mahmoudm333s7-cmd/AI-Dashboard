@@ -49,7 +49,9 @@ export default function AnalyticsPage() {
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const initialEnd = new Date();
-  initialEnd.setDate(initialEnd.getDate() - 1);
+  initialEnd.setDate(initialEnd.getDate() - 3);
+  const latestAllowedEnd = new Date();
+  latestAllowedEnd.setDate(latestAllowedEnd.getDate() - 1);
   const initialStart = new Date(initialEnd);
   initialStart.setDate(initialStart.getDate() - 89);
   const [startDate, setStartDate] = useState(dateInputValue(initialStart));
@@ -266,7 +268,7 @@ export default function AnalyticsPage() {
                 type="date"
                 value={endDate}
                 min={startDate}
-                max={dateInputValue(initialEnd)}
+                max={dateInputValue(latestAllowedEnd)}
                 onChange={(event) => setEndDate(event.target.value)}
                 className="rounded-lg border border-border bg-zinc-950 px-2 py-2 text-xs text-white"
               />
