@@ -9,8 +9,9 @@ import pytest
 
 # Configure the app before importing it.
 _tmpdir = tempfile.mkdtemp()
-os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key-for-ci-32-bytes")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmpdir}/test.db"
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -245,7 +246,9 @@ def test_browser_login_uses_httponly_cookie_and_csrf(client):
         data={"username": email, "password": password},
     )
     assert response.status_code == 200
-    assert response.json() == {"authenticated": True, "token_type": "cookie"}
+    assert response.json()["authenticated"] is True
+    assert response.json()["token_type"] == "cookie"
+    assert response.json()["csrf_token"]
     assert "access_token" not in response.json()
     set_cookie = response.headers.get("set-cookie", "")
     assert "access_token=" in set_cookie
