@@ -46,13 +46,13 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
     >
       <div className="h-[76px] px-5 flex items-center justify-between border-b border-white/[0.06]">
         <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#35d0c2]/10 border border-[#35d0c2]/20 flex items-center justify-center text-[#35d0c2] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#3B82F6]/10 border border-[#3B82F6]/20 flex items-center justify-center text-[#3B82F6] shrink-0">
             <Activity size={19} strokeWidth={2.2} />
           </div>
           <AnimatePresence>
             {!isCollapsed && (
               <motion.div initial={{ opacity: 0, x: dir === "rtl" ? 8 : -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="min-w-0">
-                <p className="text-[13px] font-bold tracking-[.12em] text-slate-100 truncate">PULSE<span className="text-[#35d0c2]">.AI</span></p>
+                <p className="text-[13px] font-bold tracking-[.12em] text-slate-100 truncate">PULSE<span className="text-[#3B82F6]">.AI</span></p>
                 <p className="text-[9px] tracking-[.16em] text-slate-500 mt-0.5">{language === "ar" ? "منصة التحليلات" : "SOCIAL INTELLIGENCE"}</p>
               </motion.div>
             )}
@@ -77,11 +77,11 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
                   <p className={`px-3 pt-6 pb-2 text-[9px] font-semibold tracking-[.2em] text-slate-600 ${dir === "rtl" ? "text-right" : "text-left"}`}>{item.section}</p>
                 )}
                 <Link href={item.path} title={isCollapsed ? item.name : undefined} aria-current={selected ? "page" : undefined}
-                  className={`group relative flex items-center gap-3 px-3 py-3 rounded-xl text-[12px] font-medium transition-all duration-200 ${selected ? "text-[#7ce5dc] bg-[#35d0c2]/[0.09]" : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.045]"} ${isCollapsed ? "justify-center" : ""}`}>
-                  {selected && <motion.span layoutId="sidebar-active" className={`absolute top-2 bottom-2 w-[3px] rounded-full bg-[#35d0c2] shadow-[0_0_12px_rgba(53,208,194,.7)] ${dir === "rtl" ? "right-0" : "left-0"}`} />}
-                  <Icon size={18} strokeWidth={selected ? 2.2 : 1.8} className={selected ? "text-[#35d0c2]" : "text-slate-500 group-hover:text-slate-300"} />
+                  className={`group relative flex items-center gap-3 px-3 py-3 rounded-xl text-[12px] font-medium transition-all duration-200 ${selected ? "text-[#93C5FD] bg-[#3B82F6]/[0.09]" : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.045]"} ${isCollapsed ? "justify-center" : ""}`}>
+                  {selected && <motion.span layoutId="sidebar-active" className={`absolute top-2 bottom-2 w-[3px] rounded-full bg-[#3B82F6] shadow-[0_0_12px_rgba(59,130,246,.7)] ${dir === "rtl" ? "right-0" : "left-0"}`} />}
+                  <Icon size={18} strokeWidth={selected ? 2.2 : 1.8} className={selected ? "text-[#3B82F6]" : "text-slate-500 group-hover:text-slate-300"} />
                   {!isCollapsed && <span className="truncate">{item.name}</span>}
-                  {selected && !isCollapsed && <span className={`ml-auto w-1.5 h-1.5 rounded-full bg-[#35d0c2] ${dir === "rtl" ? "mr-auto ml-0" : ""}`} />}
+                  {selected && !isCollapsed && <span className={`ml-auto w-1.5 h-1.5 rounded-full bg-[#3B82F6] ${dir === "rtl" ? "mr-auto ml-0" : ""}`} />}
                 </Link>
               </React.Fragment>
             );
