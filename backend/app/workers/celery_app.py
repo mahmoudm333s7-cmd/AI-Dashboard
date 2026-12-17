@@ -25,6 +25,10 @@ celery_app.conf.update(
     task_track_started=True,
     broker_connection_retry_on_startup=True,
     beat_schedule={
+        "purge-expired-security-audit-events": {
+            "task": "app.workers.youtube_sync_tasks.purge_expired_security_audit_events",
+            "schedule": crontab(minute=30, hour=3),
+        },
         "sync-youtube-owner-analytics": {
             "task": "app.workers.youtube_sync_tasks.sync_all_youtube_channels",
             "schedule": crontab(minute=0, hour=f"*/{max(1, min(settings.YOUTUBE_SYNC_INTERVAL_HOURS, 24))}"),
