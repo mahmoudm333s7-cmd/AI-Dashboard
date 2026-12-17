@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # REDIS
     # =========================
     REDIS_URL: str = "redis://localhost:6379"
+    YOUTUBE_SYNC_INTERVAL_HOURS: int = 6
+    YOUTUBE_SYNC_INITIAL_LOOKBACK_DAYS: int = 30
+    YOUTUBE_SYNC_MAX_WINDOW_DAYS: int = 365
 
     # =========================
     # AI PROVIDERS
