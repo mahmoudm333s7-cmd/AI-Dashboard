@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_FAIL_CLOSED: bool = False
     TRUSTED_PROXY_IPS: str = ""
+    SECURITY_AUDIT_RETENTION_DAYS: int = 180
 
     # =========================
     # AI PROVIDERS
