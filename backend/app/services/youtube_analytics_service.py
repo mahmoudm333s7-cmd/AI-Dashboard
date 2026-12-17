@@ -83,11 +83,12 @@ async def get_valid_access_token(
 
 async def _query_report(
     access_token: str,
+    channel_id: str,
     params: dict[str, Any],
     *,
     paginate: bool = True,
 ) -> list[dict[str, Any]]:
-    query_base = {"ids": "channel==MINE", **params}
+    query_base = {"ids": f"channel=={channel_id}", **params}
     page_size = min(max(int(query_base.pop("maxResults", 200)), 1), 200)
     start_index = 1
     all_rows: list[dict[str, Any]] = []
@@ -179,7 +180,7 @@ async def sync_youtube_reports(
 ) -> tuple[int, int]:
     access_token = await get_valid_access_token(db, connection)
 
-    daily_rows = await _query_report(access_token, {
+    daily_rows = await _query_report(access_token, connection.external_account_id, {
         "startDate": start_date.isoformat(),
         "endDate": end_date.isoformat(),
         "metrics": "views,subscribersGained,subscribersLost",
@@ -187,7 +188,7 @@ async def sync_youtube_reports(
         "sort": "day",
         "maxResults": 500,
     })
-    video_rows = await _query_report(access_token, {
+    video_rows = await _query_report(access_token, connection.external_account_id, {
         "startDate": start_date.isoformat(),
         "endDate": end_date.isoformat(),
         "metrics": "views,likes,comments",
