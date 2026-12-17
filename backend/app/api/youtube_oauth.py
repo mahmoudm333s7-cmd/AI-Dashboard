@@ -230,6 +230,7 @@ async def list_youtube_connections(
             "external_account_id": item.external_account_id,
             "account_name": item.account_name,
             "account_avatar": item.account_avatar,
+            "channel_created_at": item.channel_created_at,
             "status": item.status,
             "has_refresh_token": bool(item.refresh_token_encrypted),
             "granted_scopes": item.granted_scopes.split() if item.granted_scopes else [],
