@@ -9,10 +9,10 @@ A bilingual (Arabic/English), RTL-first dashboard for creators. The current inte
 | 0–1 | Repo audit, cleanup, explicit demo mode and CI | Done |
 | 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; awaiting review |
 | 3 | YouTube Data API v3 public channel/video integration | Implementation in review |
-| 4 | Main dashboard timeline, KPIs and responsive states | Planned |
-| 5 | AI insights, ideas and chat grounded in imported data | Planned |
-| 6 | OAuth and private YouTube Analytics (optional) | Planned |
-| 7 | Production hardening and launch | Planned |
+| 4 | Statistical engine and analytics foundation | Implemented on this branch; review pending |
+| 5 | OAuth account linking and encrypted token lifecycle | Planned |
+| 6 | Historical analytics ingestion and growth dashboards | Planned |
+| 7 | AI insights, privacy controls and production launch | Planned |
 
 ## What Phase 3 currently provides
 
@@ -82,9 +82,9 @@ The service caches responses in process for 10 minutes by default (`YOUTUBE_CACH
 - The cache is process-local and is cleared on restart; distributed caching is a later hardening task.
 - No historical backfill, scheduled refresh, OAuth, or private YouTube Analytics access is included.
 - The frontend still needs a production responsive/accessibility pass and a full user authentication flow.
-- Imported public data is not yet persisted as a historical time series, so trend-over-time charts are not available.
+- The current branch adds a tested descriptive-statistics core; it is not yet wired into the dashboard.\n- OAuth, encrypted token storage, persistent historical ingestion, scheduled sync, and growth charts remain planned.
 
-## Official references
+## Platform data policy and implementation plan\n\nThe platform is read-only: public data comes from documented provider APIs, while private analytics require explicit owner consent through official OAuth. An API key alone is not owner consent. See [the data access policy](docs/platform-data-access-policy.md) and [the seven-stage architecture plan](docs/social-analytics-architecture.md).\n\nThe statistics service is in `backend/app/services/statistics_service.py`. It reports Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, Trimmed Average, outliers, Public Engagement Rate, and a clearly labeled lifetime average per-day rate. It excludes missing values, preserves zero, and returns null when a metric cannot be calculated.\n\n## Official references
 
 - [YouTube Data API overview](https://developers.google.com/youtube/data/getting-started)
 - [Quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
