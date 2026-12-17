@@ -28,7 +28,7 @@ from app.services.youtube_analytics_service import (
 from app.services.youtube_oauth_service import OAuthProviderError
 
 logger = logging.getLogger(__name__)
-LOCK_TTL_SECONDS = 2 * 60 * 60
+LOCK_TTL_SECONDS = 6 * 60 * 60
 LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
 
 
