@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AlertTriangle, BarChart3, Sparkles, RefreshCw, Link2 } from "lucide-react";
@@ -65,6 +65,7 @@ export default function AnalyticsPage() {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const initialEnd = new Date();
   initialEnd.setDate(initialEnd.getDate() - 3);
+  const initialEndDateRef = useRef(dateInputValue(initialEnd));
   const latestAllowedEnd = new Date();
   latestAllowedEnd.setDate(latestAllowedEnd.getDate() - 1);
   const initialStart = new Date(initialEnd);
@@ -107,11 +108,8 @@ export default function AnalyticsPage() {
         if (!cancelled) {
           setYoutubeConnections(items);
           if (items.length > 0) {
-            setSelectedConnectionId((current) => {
-              if (current !== null) return current;
-              setStartDate(defaultStartForChannel(items[0].channel_created_at, endDate));
-              return items[0].id;
-            });
+            setSelectedConnectionId((current) => current ?? items[0].id);
+            setStartDate(defaultStartForChannel(items[0].channel_created_at, initialEndDateRef.current));
           }
         }
       })
