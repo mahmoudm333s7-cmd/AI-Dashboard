@@ -71,9 +71,15 @@ export default function LandingPage() {
             <span>{language === "ar" ? "EN" : "AR"}</span>
           </button>
 
+          <Link href="/login" className="text-xs font-bold text-zinc-300 hover:text-white">
+            {language === "ar" ? "تسجيل الدخول" : "Sign in"}
+          </Link>
+          <Link href="/register" className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:opacity-90">
+            {language === "ar" ? "إنشاء حساب" : "Create account"}
+          </Link>
           <Link href="/dashboard">
             <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 border border-border hover:border-zinc-800 text-zinc-300 hover:text-white text-xs font-bold transition-all cursor-pointer">
-              {language === "ar" ? "دخول لوحة التحكم" : "Enter Dashboard"} 
+              {language === "ar" ? "دخول لوحة التحكم" : "Enter Dashboard"}
               {dir === "rtl" ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
             </div>
           </Link>

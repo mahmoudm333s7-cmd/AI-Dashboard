@@ -1,15 +1,48 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertTriangle, BarChart3, Sparkles } from "lucide-react";
+import { AlertTriangle, BarChart3, Sparkles, RefreshCw, Link2 } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Linkedin, Youtube, Instagram, Facebook } from "@/components/BrandIcons";
-import { ApiError, type AnalyticsInsight } from "@/lib/api";
+import {
+  ApiError,
+  getYouTubeGrowth,
+  getYouTubeTopVideos,
+  getYouTubeVideoStatistics,
+  getSavedYouTubeAIInsight,
+  generateYouTubeAIInsight,
+  listYouTubeOAuthConnections,
+  syncYouTubeAnalytics,
+  type AnalyticsInsight,
+  type YouTubeGrowthResponse,
+  type YouTubeOAuthConnection,
+  type YouTubeTopVideo,
+  type YouTubeVideoStatistics,
+  type YouTubeAIInsightRecord,
+} from "@/lib/api";
 import { loadInsight, type DataSource } from "@/lib/data";
 import { useLanguage } from "@/lib/LanguageContext";
 
 const PLATFORMS = ["youtube", "linkedin", "instagram", "facebook"] as const;
+
+function dateInputValue(value: Date): string {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultStartForChannel(channelCreatedAt: string | null, endDate: string): string {
+  const maxStart = new Date(`${endDate}T00:00:00`);
+  maxStart.setDate(maxStart.getDate() - 364);
+  const boundedStart = dateInputValue(maxStart);
+  const createdDate = channelCreatedAt?.slice(0, 10);
+  if (createdDate && createdDate > endDate) return endDate;
+  return createdDate && createdDate > boundedStart ? createdDate : boundedStart;
+}
 type Platform = (typeof PLATFORMS)[number];
 
 export default function AnalyticsPage() {
@@ -18,7 +51,29 @@ export default function AnalyticsPage() {
   const [source, setSource] = useState<DataSource>("live");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [youtubeConnections, setYoutubeConnections] = useState<YouTubeOAuthConnection[]>([]);
+  const [selectedConnectionId, setSelectedConnectionId] = useState<number | null>(null);
+  const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
+  const [topVideos, setTopVideos] = useState<YouTubeTopVideo[]>([]);
+  const [videoStatistics, setVideoStatistics] = useState<YouTubeVideoStatistics | null>(null);
+  const [aiInsight, setAiInsight] = useState<YouTubeAIInsightRecord | null>(null);
+  const [generatingAiInsight, setGeneratingAiInsight] = useState(false);
+  const [aiInsightError, setAiInsightError] = useState<string | null>(null);
+  const [ownerLoading, setOwnerLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [ownerError, setOwnerError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const initialEnd = new Date();
+  initialEnd.setDate(initialEnd.getDate() - 3);
+  const initialEndDateRef = useRef(dateInputValue(initialEnd));
+  const latestAllowedEnd = new Date();
+  latestAllowedEnd.setDate(latestAllowedEnd.getDate() - 1);
+  const initialStart = new Date(initialEnd);
+  initialStart.setDate(initialStart.getDate() - 89);
+  const [startDate, setStartDate] = useState(dateInputValue(initialStart));
+  const [endDate, setEndDate] = useState(dateInputValue(initialEnd));
   const { t, dir, language } = useLanguage();
+  const isArabic = language === "ar";
 
   const fetchInsights = useCallback(async () => {
     setLoading(true);
@@ -44,6 +99,99 @@ export default function AnalyticsPage() {
   useEffect(() => {
     void fetchInsights();
   }, [fetchInsights]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listYouTubeOAuthConnections()
+      .then((items) => {
+        if (!cancelled) {
+          setYoutubeConnections(items);
+          if (items.length > 0) {
+            setSelectedConnectionId((current) => current ?? items[0].id);
+            setStartDate(defaultStartForChannel(items[0].channel_created_at, initialEndDateRef.current));
+          }
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [t.errorTitle]);
+
+  const loadOwnerAnalytics = useCallback(async () => {
+    if (selectedConnectionId === null || !startDate || !endDate) return;
+    setOwnerLoading(true);
+    setOwnerError(null);
+    try {
+      const savedInsightRequest = getSavedYouTubeAIInsight(selectedConnectionId, startDate, endDate)
+        .catch((err) => {
+          if (err instanceof ApiError && err.status === 404) return null;
+          throw err;
+        });
+      const [growthResult, videoResult, statisticsResult, savedInsight] = await Promise.all([
+        getYouTubeGrowth(selectedConnectionId, startDate, endDate),
+        getYouTubeTopVideos(selectedConnectionId, startDate, endDate),
+        getYouTubeVideoStatistics(selectedConnectionId, startDate, endDate),
+        savedInsightRequest,
+      ]);
+      setGrowth(growthResult);
+      setTopVideos(videoResult.videos);
+      setVideoStatistics(statisticsResult);
+      setAiInsight(savedInsight);
+    } catch (err) {
+      setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
+      setGrowth(null);
+      setTopVideos([]);
+      setVideoStatistics(null);
+      setAiInsight(null);
+    } finally {
+      setOwnerLoading(false);
+    }
+  }, [selectedConnectionId, startDate, endDate, t.errorTitle]);
+
+  useEffect(() => {
+    void loadOwnerAnalytics();
+  }, [loadOwnerAnalytics]);
+
+  const runOwnerSync = async () => {
+    if (selectedConnectionId === null) return;
+    setSyncing(true);
+    setOwnerError(null);
+    setSyncNotice(null);
+    try {
+      const result = await syncYouTubeAnalytics(selectedConnectionId, startDate, endDate);
+      setSyncNotice(
+        isArabic
+          ? `اكتملت المزامنة: ${result.daily_rows_upserted} يومًا و${result.video_rows_upserted} فيديو.`
+          : `Sync complete: ${result.daily_rows_upserted} daily rows and ${result.video_rows_upserted} videos.`,
+      );
+      await loadOwnerAnalytics();
+    } catch (err) {
+      setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const generateAiInsight = async () => {
+    if (selectedConnectionId === null) return;
+    setGeneratingAiInsight(true);
+    setAiInsightError(null);
+    try {
+      const result = await generateYouTubeAIInsight(selectedConnectionId, startDate, endDate);
+      setAiInsight(result);
+    } catch (err) {
+      setAiInsightError(err instanceof ApiError ? err.message : t.errorTitle);
+    } finally {
+      setGeneratingAiInsight(false);
+    }
+  };
+
+  const selectedChannel = youtubeConnections.find((item) => item.id === selectedConnectionId);
 
   const renderPlatformIcon = (plat: Platform) => {
     switch (plat) {
@@ -119,6 +267,301 @@ export default function AnalyticsPage() {
           </div>
         </div>
       )}
+
+      <section className="rounded-2xl border border-border glass-panel p-5 md:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-lg font-extrabold text-white">
+              {isArabic ? "تحليلات القناة المرتبطة" : "Connected channel analytics"}
+            </h2>
+            <p className="text-xs text-zinc-400">
+              {isArabic
+                ? "بيانات خاصة جلبت بعد موافقة مالك القناة عبر Google OAuth."
+                : "Private channel reports fetched only after owner consent through Google OAuth."}
+            </p>
+          </div>
+          {youtubeConnections.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label={isArabic ? "اختر القناة" : "Select channel"}
+                value={selectedConnectionId ?? ""}
+                onChange={(event) => {
+                  const nextId = Number(event.target.value);
+                  setSelectedConnectionId(nextId);
+                  const nextChannel = youtubeConnections.find((item) => item.id === nextId);
+                  setStartDate(defaultStartForChannel(nextChannel?.channel_created_at ?? null, endDate));
+                }}
+                className="rounded-lg border border-border bg-zinc-950 px-3 py-2 text-xs text-white"
+              >
+                {youtubeConnections.map((channel) => (
+                  <option key={channel.id} value={channel.id}>
+                    {channel.account_name ?? channel.external_account_id}
+                  </option>
+                ))}
+              </select>
+              <input
+                aria-label={isArabic ? "من تاريخ" : "Start date"}
+                type="date"
+                value={startDate}
+                max={endDate}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="rounded-lg border border-border bg-zinc-950 px-2 py-2 text-xs text-white"
+              />
+              <input
+                aria-label={isArabic ? "إلى تاريخ" : "End date"}
+                type="date"
+                value={endDate}
+                min={startDate}
+                max={dateInputValue(latestAllowedEnd)}
+                onChange={(event) => setEndDate(event.target.value)}
+                className="rounded-lg border border-border bg-zinc-950 px-2 py-2 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={runOwnerSync}
+                disabled={syncing || ownerLoading || !selectedConnectionId}
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+                {syncing
+                  ? (isArabic ? "جارٍ التحديث..." : "Syncing…")
+                  : (isArabic ? "مزامنة البيانات" : "Sync data")}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {!youtubeConnections.length ? (
+          <div className="space-y-3">
+            {ownerError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{ownerError}</p>}
+            <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 p-8 text-center space-y-3">
+            <Link2 className="mx-auto h-8 w-8 text-zinc-500" />
+            <p className="text-sm font-bold text-white">
+              {isArabic ? "لا توجد قناة مرتبطة بعد" : "No YouTube channel connected yet"}
+            </p>
+            <p className="text-xs text-zinc-400">
+              {isArabic
+                ? "اربط قناتك أولًا حتى نتمكن من طلب تقارير التحليلات التي سمحت بها."
+                : "Connect your channel first so we can request the analytics reports you authorized."}
+            </p>
+            <Link href="/integrations" className="inline-flex rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">
+              {isArabic ? "الانتقال إلى ربط الحسابات" : "Go to account connections"}
+            </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {selectedChannel?.status === "limited_session" && (
+              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                {isArabic
+                  ? "هذا الاتصال لا يحتوي على Refresh Token؛ قد تحتاج إلى إعادة ربطه بعد انتهاء الجلسة الحالية."
+                  : "This connection has no refresh token; reconnect may be required after the current access token expires."}
+              </p>
+            )}
+            {ownerError && (
+              <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                {ownerError}
+              </p>
+            )}
+            {syncNotice && (
+              <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+                {syncNotice}
+              </p>
+            )}
+            {ownerLoading ? (
+              <div className="h-56 rounded-xl bg-zinc-950/50 animate-pulse" />
+            ) : !growth || growth.daily.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/40 p-8 text-center space-y-2">
+                <BarChart3 className="mx-auto h-8 w-8 text-zinc-500" />
+                <p className="text-sm font-bold text-white">
+                  {isArabic ? "لا توجد نقاط تاريخية محفوظة لهذه الفترة" : "No historical points stored for this period"}
+                </p>
+                <p className="text-xs text-zinc-400">
+                  {isArabic ? "اضغط مزامنة البيانات لجلب التقارير المتاحة من YouTube Analytics." : "Select Sync data to fetch available reports from YouTube Analytics."}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                  <div className="rounded-xl border border-border bg-zinc-950/40 p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-white">{isArabic ? "المشاهدات اليومية" : "Daily views"}</h3>
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={growth.daily}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                          <XAxis dataKey="date" tick={{ fill: "#a1a1aa", fontSize: 10 }} minTickGap={28} />
+                          <YAxis tick={{ fill: "#a1a1aa", fontSize: 10 }} />
+                          <Tooltip contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 10 }} />
+                          <Line type="monotone" dataKey="views" stroke="#00d4ff" strokeWidth={2} dot={false} connectNulls={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border bg-zinc-950/40 p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-white">{isArabic ? "التغير التراكمي في صافي المشتركين" : "Cumulative net subscriber change"}</h3>
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={growth.daily}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                          <XAxis dataKey="date" tick={{ fill: "#a1a1aa", fontSize: 10 }} minTickGap={28} />
+                          <YAxis tick={{ fill: "#a1a1aa", fontSize: 10 }} />
+                          <Tooltip contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 10 }} />
+                          <Line type="monotone" dataKey="cumulative_net_subscriber_change" stroke="#39ff14" strokeWidth={2} dot={false} connectNulls={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <p className="text-[10px] text-zinc-500">
+                      {isArabic
+                        ? "هذا صافي التغير منذ أول يوم في الفترة المحددة، وليس إجمالي عدد المشتركين. يتوقف الخط عند فجوات بيانات المشتركين."
+                        : "This is net change since the first date in the selected range, not the channel's total subscriber count. The line stops at subscriber-data gaps."}
+                    </p>
+                  </div>
+                </div>
+
+                {videoStatistics && videoStatistics.sample_size > 0 && (
+                  <div className="space-y-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">{isArabic ? "الملخص الإحصائي للفيديوهات" : "Video sample statistics"}</h3>
+                      <p className="text-[10px] text-zinc-500 mt-1">{videoStatistics.sample_scope}</p>
+                    </div>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { label: isArabic ? "متوسط المشاهدات" : "Average views", value: videoStatistics.views.average, suffix: "" },
+                        { label: isArabic ? "وسيط المشاهدات" : "Median views", value: videoStatistics.views.median, suffix: "" },
+                        { label: isArabic ? "الانحراف المعياري" : "Standard deviation", value: videoStatistics.views.standard_deviation, suffix: "" },
+                        { label: isArabic ? "متوسط التفاعل العام" : "Public engagement avg.", value: videoStatistics.public_engagement_rate.average, suffix: "%" },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-xl border border-border bg-zinc-950/40 p-4">
+                          <p className="text-[10px] text-zinc-500">{item.label}</p>
+                          <p className="text-lg font-extrabold text-white mt-1">
+                            {item.value === null ? "—" : `${item.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${item.suffix ?? ""}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-zinc-500">{videoStatistics.note}</p>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-bold text-white">{isArabic ? "ملخص النمو الشهري" : "Monthly growth summary"}</h3>
+                  <div className="overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-zinc-900 text-zinc-400">
+                        <tr>
+                          <th className="p-3">{isArabic ? "الشهر" : "Month"}</th>
+                          <th className="p-3">{isArabic ? "المشاهدات" : "Views"}</th>
+                          <th className="p-3">{isArabic ? "مشتركون جدد" : "Gained"}</th>
+                          <th className="p-3">{isArabic ? "مشتركون مفقودون" : "Lost"}</th>
+                          <th className="p-3">{isArabic ? "الصافي" : "Net"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {growth.monthly.map((month) => (
+                          <tr key={month.month} className="border-t border-border/60 text-zinc-300">
+                            <td className="p-3 font-semibold">{month.month}</td>
+                            <td className="p-3">{month.views?.toLocaleString() ?? "—"}</td>
+                            <td className="p-3">{month.subscribers_gained?.toLocaleString() ?? "—"}</td>
+                            <td className="p-3">{month.subscribers_lost?.toLocaleString() ?? "—"}</td>
+                            <td className="p-3">{month.net_subscribers?.toLocaleString() ?? "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white">{isArabic ? "رؤى الذكاء الاصطناعي" : "AI insights"}</h3>
+                  <p className="text-[10px] text-zinc-400 mt-1">
+                    {isArabic
+                      ? "اختياري — لا يتم إرسال أي بيانات إلى مزود AI إلا عند ضغطك على الزر."
+                      : "Optional — no data is sent to an AI provider unless you press the button."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={generateAiInsight}
+                  disabled={generatingAiInsight || ownerLoading}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
+                >
+                  <Sparkles className={`h-3.5 w-3.5 ${generatingAiInsight ? "animate-pulse" : ""}`} />
+                  {generatingAiInsight
+                    ? (isArabic ? "جارٍ التحليل..." : "Generating…")
+                    : (isArabic ? "إنشاء تحليل AI" : "Generate AI insight")}
+                </button>
+              </div>
+              <p className="text-[10px] text-amber-300/80">
+                {isArabic
+                  ? "قد يستهلك هذا الطلب حصة Gemini أو يترتب عليه تكلفة. الحد الحالي 3 طلبات لكل مستخدم خلال 24 ساعة."
+                  : "This may use Gemini quota or incur cost. Current limit: 3 requests per user per 24 hours."}
+              </p>
+              {aiInsightError && (
+                <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{aiInsightError}</p>
+              )}
+              {aiInsight && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border/60 pt-4">
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-emerald-400">{t.insightStrength}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.why_successful}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-rose-400">{t.insightWeakness}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.why_failed}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-primary">{t.insightNext}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.what_to_publish_next}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-zinc-400">{t.insightBestTime}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.optimal_posting_time}</p>
+                  </div>
+                  <p className="md:col-span-2 text-[10px] text-zinc-500">
+                    {isArabic ? "تم توليد هذا الملخص بناءً على البيانات المحفوظة للفترة المحددة." : "Generated from stored metrics for the selected date range."}
+                    {" · "}{new Date(aiInsight.generated_at).toLocaleString()}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold text-white">{isArabic ? "أكثر الفيديوهات مشاهدة في الفترة المحددة" : "Top videos in the selected period"}</h3>
+              {topVideos.length === 0 ? (
+                <p className="text-xs text-zinc-500">{isArabic ? "لا توجد نتائج فيديوهات محفوظة لهذه الفترة." : "No video ranking has been stored for this period."}</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {topVideos.map((video) => (
+                    <a key={video.video_id} href={`https://www.youtube.com/watch?v=${video.video_id}`} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-3 rounded-xl border border-border bg-zinc-950/40 p-3 hover:border-primary/40 transition-colors">
+                      {video.thumbnail_url ? (
+                        <img src={video.thumbnail_url} alt="" className="h-14 w-24 rounded-lg object-cover" />
+                      ) : (
+                        <div className="h-14 w-24 rounded-lg bg-zinc-800 flex items-center justify-center"><Youtube className="h-5 w-5 text-zinc-500" /></div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white line-clamp-2">{video.title ?? video.video_id}</p>
+                        <p className="text-[10px] text-zinc-400 mt-1">
+                          {video.views?.toLocaleString() ?? "—"} {isArabic ? "مشاهدة" : "views"}
+                        </p>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="text-[10px] text-zinc-500">
+              {isArabic
+                ? `الفترة المعروضة حسب توقيت التقارير: ${growth?.report_timezone ?? "—"}. أقدم تاريخ متاح في الفترة: ${growth?.earliest_available_date ?? "—"}.`
+                : `Provider report timezone: ${growth?.report_timezone ?? "—"}. Earliest available date in range: ${growth?.earliest_available_date ?? "—"}.`}
+            </p>
+          </>
+        )}
+      </section>
 
       {loading ? (
         <div className="rounded-2xl border border-border glass-panel p-6 space-y-3 h-64">

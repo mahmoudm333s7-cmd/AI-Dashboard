@@ -1,14 +1,26 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Bell, ChevronDown, Globe, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { apiRequest, clearAuthToken } from "@/lib/api";
+import { Bell, ChevronDown, Globe, LogOut, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
 
 export default function Topbar() {
   const [serverOnline, setServerOnline] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const router = useRouter();
   const { language, setLanguage, t, dir } = useLanguage();
+
+  const signOut = async () => {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } finally {
+      clearAuthToken();
+      router.push("/login");
+    }
+  };
 
   // Test connection to FastAPI local server
   useEffect(() => {
@@ -136,6 +148,16 @@ export default function Topbar() {
             )}
           </AnimatePresence>
         </div>
+
+        <button
+            type="button"
+            onClick={signOut}
+            title={language === "ar" ? "تسجيل الخروج" : "Sign out"}
+            aria-label={language === "ar" ? "تسجيل الخروج" : "Sign out"}
+            className="p-2 rounded-xl bg-zinc-900/50 border border-border text-zinc-400 hover:text-rose-300 hover:border-rose-500/30 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+        </button>
 
         {/* User avatar menu */}
         <div

@@ -1,133 +1,176 @@
-# AI Dashboard — YouTube content coach
+# AI Dashboard — Social Analytics Foundation
 
-A dashboard for YouTube creators: analyze a channel, see what works and why, and get video
-ideas grounded in the channel's own numbers. Arabic and English, RTL first.
+A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube channel exploration into a read-only, multi-user social analytics platform.
 
-This repository is mid-rewrite. **Phase 1 (cleanup) is done**; the product itself is built in
-Phases 3–6 of the plan.
-
-## Status
+## Project status
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Repo audit | done |
-| 1 | Cleanup: build, CI, no fake data, explicit demo mode | **done** (this branch) |
-| 2 | Early deploy + privacy/terms pages | not started |
-| 3 | YouTube public data (Data API v3) | not started |
-| 4 | Main screen: timeline, KPIs, states | not started |
-| 5 | AI layer: insights, ideas, chat | not started |
-| 6 | OAuth + private analytics (optional for v1) | not started |
-| 7 | Hardening and launch | not started |
+| 0–1 | Repository cleanup, demo mode, CI, account registration/login | Implemented across PRs #1 and #6 |
+| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; review pending |
+| 3 | YouTube Data API v3 public channel/video integration | Implemented on PR #4; review pending |
+| 4 | Persistent YouTube Analytics ingestion and historical storage | Implemented on PR #7; review pending |
+| 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
+| 6 | Growth dashboards and date-range analytics | Planned |
+| 7 | Opt-in AI insights and launch controls | Implemented in part on PR #8; review pending |
 
-## What is real today
+All pull requests remain subject to review. No feature branch should be merged into `main` without explicit approval.
 
-- **Real:** authentication in the backend, the Gemini-backed content/insight/chat endpoints,
-  the Arabic/English switch, the task planner (browser storage), and every metric on the
-  overview screen — all computed in `frontend/src/lib/metrics.ts` from stored records.
-- **Explicitly demo:** `/api/demo/*` serves synthetic, `DEMO —` prefixed data and only when
-  `DEMO_MODE=true`. A permanent banner is shown while it is on.
-- **Not built yet:** connecting a platform. YouTube analysis arrives in Phase 3, OAuth in
-  Phase 6. Non-YouTube platforms are disabled "coming soon" entries with no numbers.
+## Current capabilities
 
-There is no silent mock fallback anywhere: if the backend is unreachable the UI shows a real
-error and empty states, never invented data.
+### Public YouTube analysis
+- Public channel lookup by YouTube handle, channel ID, or supported channel URL.
+- Channel metadata and public counters.
+- Recent uploads through the channel uploads playlist.
+- Public video views, likes and comments where YouTube makes them available.
+- Server-side API key, validation, bounded page size, request timeouts, safe error mapping and a short in-process cache.
+- Dashboard at `/youtube` with loading, error and empty states.
 
-## Quick start (under 10 minutes)
+Public Data API counters are not YouTube Studio analytics. The application does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero.
+
+### User accounts
+- Registration and login pages.
+- Backend JWT authentication.
+- Dashboard route guard (unless explicit demo mode is enabled).
+- Sign-out control.
+- Each protected backend endpoint must scope data to the authenticated user.
+
+The current browser token storage uses localStorage for this MVP. Before production, migrate to secure HttpOnly cookies and add session hardening.
+
+### Owner-authorized YouTube linking
+- Google OAuth authorization-code flow.
+- One-time state validation and PKCE (S256).
+- Read-only scopes: `youtube.readonly` and `yt-analytics.readonly`.
+- Encrypted server-side access and refresh tokens using Fernet.
+- User-scoped channel listing and disconnect with a provider-revocation attempt.
+- A connection without a refresh token is explicitly marked `limited_session`.
+
+This integration is not live-tested until Google OAuth credentials and the exact redirect URI are configured.
+
+### Statistical engine
+The backend service at `backend/app/services/statistics_service.py` calculates:
+- Average and Median.
+- Sample Standard Deviation and Variance.
+- Quartiles, IQR and Coefficient of Variation.
+- Trimmed Average and Tukey outlier detection.
+- Public Engagement Rate.
+- Lifetime views-per-day average (not a daily historical time series).
+
+Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical engine is not yet wired into the dashboard.
+
+## Configure public YouTube Data API
+
+1. Create/select a project in Google Cloud Console.
+2. Enable **YouTube Data API v3**.
+3. Create an API key and restrict it to YouTube Data API v3.
+4. Copy `.env.example` to `backend/.env` and set `YOUTUBE_API_KEY`.
+5. Keep the key in the backend environment only. Never expose it through a `NEXT_PUBLIC_*` variable or commit it.
+6. Restart the backend.
+
+If the key is absent, public lookup endpoints return HTTP 503. CI does not need a live key.
+
+## Configure owner-authorized YouTube OAuth
+
+1. In Google Cloud Console, enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. Configure the OAuth consent screen. During development, add your Google account as a test user while the app is in Testing.
+3. Create an OAuth Client ID of type **Web application**.
+4. Add this exact Authorized redirect URI:
+   `http://localhost:8000/api/v1/oauth/youtube/callback`
+5. In `backend/.env`, set:
+   - `GOOGLE_OAUTH_CLIENT_ID`
+   - `GOOGLE_OAUTH_CLIENT_SECRET`
+   - `GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/oauth/youtube/callback`
+   - `OAUTH_TOKEN_ENCRYPTION_KEY`
+   - `FRONTEND_BASE_URL=http://localhost:3000`
+6. Generate a Fernet key:
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+7. Keep the OAuth client secret and encryption key only in the backend environment. Never send them to the frontend or commit them.
+
+The app requests read-only access only. It does not ask for publishing, editing or monetization permissions. Google OAuth verification may be required before public launch. Do not repeatedly force new refresh-token grants; Google applies refresh-token issuance limits.
+
+If Google does not return a refresh token, the connection is marked `limited_session`. It can use the current short-lived access token but cannot support reliable background sync after it expires.
+
+## API routes
+
+### Public YouTube Data API
+- `GET /api/v1/youtube/channel?handle=@GoogleDevelopers`
+- `GET /api/v1/youtube/channel?handle=CHANNEL_ID`
+- `GET /api/v1/youtube/videos?channel_id=CHANNEL_ID&limit=10`
+
+The video limit is constrained to 1–50. Upload retrieval uses `channels.list`, `playlistItems.list`, and `videos.list`; it deliberately avoids `search.list` for channel upload retrieval.
+
+### Owner OAuth
+- `POST /api/v1/oauth/youtube/authorize` — authenticated; returns a Google authorization URL.
+- `GET /api/v1/oauth/youtube/callback` — Google redirect URI; validates one-time state and PKCE.
+- `GET /api/v1/oauth/youtube/connections` — authenticated; lists only the current user's linked channels and never returns tokens.
+- `DELETE /api/v1/oauth/youtube/connections/{connection_id}` — authenticated; deletes local credentials and attempts Google revocation.
+
+### Owner analytics and historical reports
+- `POST /api/v1/youtube/analytics/{connection_id}/sync?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` — manually imports up to 365 days of owner-authorized daily reports and top-video metrics.
+- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns stored daily and monthly views/subscriber changes.
+- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — ranks videos within the exact stored period.
+- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, trimmed average, outliers and Public Engagement Rate over the returned video sample.
+- `GET /api/v1/youtube/analytics/{connection_id}/sync-runs` — sync history and status.
+- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — retrieve a previously generated insight without making an AI call.
+- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — explicitly request an AI narrative grounded in stored metrics.
+
+Daily YouTube Analytics reports use Pacific Time. The API stores that timezone with each daily record. Monthly summaries expose reported-day coverage; missing dates are not filled with zeros. Video statistics describe up to the top 50 videos returned for the selected period, not necessarily every video ever uploaded.
+
+## Local development
 
 Requirements: Node.js 22+, Python 3.12+.
 
-### 1. Backend
-
+### Backend
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
-cp ../.env.example .env            # then set SECRET_KEY (see the comment inside)
+cp ../.env.example .env            # set SECRET_KEY and provider configuration
 uvicorn app.main:app --reload      # http://localhost:8000/docs
 ```
 
-### 2. Frontend
-
+### Frontend
 ```bash
 cd frontend
 npm ci
-cp .env.example .env.local         # defaults are fine for local work
+cp .env.example .env.local
 npm run dev                        # http://localhost:3000
 ```
 
-Open http://localhost:3000/dashboard.
+Open `http://localhost:3000/register` to create a user, then visit `/integrations` to link a YouTube channel.
 
-### 3. Optional: demo mode
 
-To see the screen filled with clearly labelled synthetic data (no backend needed):
 
-```bash
-# frontend/.env.local
-DEMO_MODE=true
-```
+### Optional AI insights
+The analytics page can generate a Gemini narrative only after the user explicitly clicks **Generate AI insight**. Merely opening the dashboard or loading a saved insight never calls the AI provider. The server sends a compact metrics-only fact set, stores the returned insight and source facts, and enforces a maximum of three generated insights per user in 24 hours. Configure `GEMINI_API_KEY` server-side to enable this feature. The AI is not allowed to invent posting times or hashtags when the report does not contain those inputs; those fields are forced to unavailable/empty. Provider usage may incur cost.
 
-Restart `npm run dev`. Every demo record is prefixed `DEMO —` and the amber banner stays on.
-Set `DEMO_MODE=false` (or delete the line) to return to real data only.
+## Data freshness, quota and historical limitations
 
-## Scripts (frontend)
+The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. YouTube Analytics reports are not real-time and commonly lag by 48–72 hours; the manual sync UI defaults its end date to three days ago. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Next.js dev server |
-| `npm run build` | production build (also type checks) |
-| `npm start` | serve the production build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | ESLint (Next.js config + Prettier) |
-| `npm test` | unit tests (Vitest) |
-| `npm run format` | Prettier write |
+YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
-CI (`.github/workflows/ci.yml`) runs install, typecheck, lint, test and build for the frontend,
-a compile + import check for the backend, and a gitleaks secret scan on every push and PR.
+## Production gaps
 
-## Environment variables
+- Configure and verify Google OAuth credentials and redirect URIs.
+- Replace localStorage JWT storage with secure HttpOnly cookies.
+- Add Alembic migrations; the current startup `create_all` behavior is for development, not production schema evolution.
+- Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
+- Add scheduled ingestion, automatic multi-year backfill, and migration tooling. Manual sync and growth charts are implemented but still need provider-credential testing.
+- Complete Google OAuth verification and review each provider's developer policies.
+- AI insights are opt-in only, require a server-side GEMINI_API_KEY, and are limited to three requests per user per 24 hours. Disclose provider usage/cost before the user clicks Generate.
+- Add full API rate limiting, sync locks, and audit coverage before public launch.
 
-`frontend/.env.local` (see `frontend/.env.example`):
+## Platform data policy
 
-| Name | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | FastAPI base URL, default `http://localhost:8000/api/v1` |
-| `DEMO_MODE` | `true` serves `/api/demo/*`; anything else disables it |
+The platform is read-only. Public data comes from documented provider APIs. Private analytics require explicit owner consent through the provider's official OAuth flow. An API key is not owner consent. See [the data access policy](docs/platform-data-access-policy.md) and [the seven-stage architecture plan](docs/social-analytics-architecture.md).
 
-`backend/.env` (see `.env.example`): `SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, AI provider
-keys, `YOUTUBE_API_KEY` (Phase 3), `BACKEND_CORS_ORIGINS`.
+## Official references
 
-## Repository layout
-
-```
-frontend/            Next.js 16 app (App Router, Tailwind v4)
-  src/app/           routes: landing, dashboard, analytics, content, assistant, tasks, settings
-  src/app/api/demo/  explicit demo endpoints
-  src/lib/metrics.ts pure metric functions + unit tests
-  src/lib/data.ts    the only place that chooses between live API and demo path
-backend/             FastAPI + SQLAlchemy (auth, AI, social read-only)
-docs/                phase notes and decisions
-```
-
-## Known gaps (deliberately left for later phases)
-
-- No sign-in screen in the UI yet; the backend auth endpoints work, the frontend does not use them.
-- `settings` saves AI provider keys in `localStorage`. That is a browser-side convenience, not
-  secure storage: move it behind the backend before real users.
-- The mobile table scrolls horizontally; the responsive pass is Phase 4.
-- Career Architect moved to the `archive/career-architect` branch (it duplicates CareerOS).
-
-## Decisions still open
-
-1. Product name (plan appendix B) and domain.
-2. Repository license: private, MIT, AGPL or source-available.
-3. Hosting target for Phase 2 (Vercel Hobby is non-commercial only).
-4. Monthly Gemini budget and alert threshold.
-
----
-
-### بالعربي باختصار
-
-المشروع في مرحلة التنضيف الأولى: البناء يعمل وCI أخضر، ولا توجد أي شاشة تعرض أرقامًا وهمية.
-بيانات العرض التجريبي موجودة فقط عند تفعيل `DEMO_MODE=true` وتظهر معها لافتة واضحة.
-خطوات التشغيل أعلاه تستغرق أقل من عشر دقائق: شغّل الباك اند بـ `uvicorn` والواجهة بـ `npm run dev`.
+- [YouTube Data API authentication](https://developers.google.com/youtube/data/guides/authentication)
+- [YouTube Analytics API authorization](https://developers.google.com/youtube/reporting/guides/authorization)
+- [YouTube Analytics reports.query](https://developers.google.com/youtube/analytics/reference/reports/query)
+- [Google OAuth 2.0 for web server applications](https://developers.google.com/identity/protocols/oauth2/web-server)
+- [YouTube Data API overview](https://developers.google.com/youtube/data/getting-started)
+- [YouTube Data API quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
