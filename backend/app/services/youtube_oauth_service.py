@@ -5,6 +5,8 @@ Secrets and bearer tokens are never returned to the browser or written to logs.
 from __future__ import annotations
 
 from typing import Any
+import base64
+import hashlib
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -63,7 +65,14 @@ def decrypt_token(value: str) -> str:
         raise ValueError("Stored OAuth credential could not be decrypted.") from exc
 
 
-def build_authorization_url(state: str) -> str:
+def create_pkce_pair() -> tuple[str, str]:
+    verifier = __import__("secrets").token_urlsafe(64)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+def build_authorization_url(state: str, code_challenge: str) -> str:
     from urllib.parse import urlencode
 
     params = {
@@ -75,17 +84,20 @@ def build_authorization_url(state: str) -> str:
         "include_granted_scopes": "true",
         "prompt": "select_account",
         "state": state,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
     }
     return f"{GOOGLE_AUTHORIZATION_ENDPOINT}?{urlencode(params)}"
 
 
-async def exchange_authorization_code(code: str) -> dict[str, Any]:
+async def exchange_authorization_code(code: str, code_verifier: str) -> dict[str, Any]:
     data = {
         "code": code,
         "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
         "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET,
         "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
         "grant_type": "authorization_code",
+        "code_verifier": code_verifier,
     }
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
