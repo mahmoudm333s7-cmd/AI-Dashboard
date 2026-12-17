@@ -1,6 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getAuthToken } from "@/lib/api";
+import { isDemoEnabled } from "@/lib/data";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -11,6 +14,38 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [accessChecked, setAccessChecked] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    const verifyAccess = async () => {
+      if (getAuthToken()) {
+        if (active) setAccessChecked(true);
+        return;
+      }
+      if (await isDemoEnabled()) {
+        if (active) setAccessChecked(true);
+        return;
+      }
+      if (active) {
+        const next = window.location.pathname + window.location.search;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
+      }
+    };
+    void verifyAccess();
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  if (!accessChecked) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-zinc-400">
+        Checking your session…
+      </div>
+    );
+  }
   const { dir } = useLanguage();
 
   const paddingStyle = dir === "rtl"
