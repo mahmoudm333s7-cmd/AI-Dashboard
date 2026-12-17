@@ -12,7 +12,7 @@ Phases 3–6 of the plan.
 | --- | --- | --- |
 | 0 | Repo audit | done |
 | 1 | Cleanup: build, CI, no fake data, explicit demo mode | **done** (this branch) |
-| 2 | Early deploy + privacy/terms pages | not started |
+| 2 | Security baseline, CORS, provider error handling, CI hardening | in progress |
 | 3 | YouTube public data (Data API v3) | not started |
 | 4 | Main screen: timeline, KPIs, states | not started |
 | 5 | AI layer: insights, ideas, chat | not started |
@@ -21,7 +21,7 @@ Phases 3–6 of the plan.
 
 ## What is real today
 
-- **Real:** authentication in the backend, the Gemini-backed content/insight/chat endpoints,
+- **Real:** authentication in the backend, the Gemini-backed content generation and chat endpoints (when configured),
   the Arabic/English switch, the task planner (browser storage), and every metric on the
   overview screen — all computed in `frontend/src/lib/metrics.ts` from stored records.
 - **Explicitly demo:** `/api/demo/*` serves synthetic, `DEMO —` prefixed data and only when

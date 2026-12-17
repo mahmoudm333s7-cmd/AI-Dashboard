@@ -1,4 +1,4 @@
-"""Smoke test for the API surface that survives Phase 1.
+"""Smoke tests for the API surface that survives Phase 1.
 
 Runs against a throwaway SQLite file, so it needs no external services.
 """
@@ -71,3 +71,58 @@ def test_career_endpoints_are_gone(client, auth_headers):
 
 def test_metrics_require_auth(client):
     assert client.get("/api/v1/social/metrics").status_code == 401
+
+
+def test_cors_allows_configured_frontend_origin(client):
+    response = client.options(
+        "/api/v1/social/metrics",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert response.headers["access-control-allow-credentials"] == "true"
+
+
+def test_cors_rejects_unconfigured_origin(client):
+    response = client.options(
+        "/api/v1/social/metrics",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_ai_generation_does_not_return_mock_content(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/generate",
+        headers=auth_headers,
+        json={"platform": "linkedin", "topic": "test topic"},
+    )
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def test_ai_chat_does_not_return_mock_content(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/chat",
+        headers=auth_headers,
+        json={"query": "analyze my recent posts", "history": []},
+    )
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def test_voice_endpoint_is_explicitly_unavailable_until_integrated(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/voice",
+        headers=auth_headers,
+        files={"file": ("voice.wav", b"audio-bytes", "audio/wav")},
+    )
+    assert response.status_code == 503
+    assert "transcription provider" in response.json()["detail"]
