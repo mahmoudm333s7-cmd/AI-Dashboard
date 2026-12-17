@@ -19,13 +19,13 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 def _cookie_secure() -> bool:
-    return settings.COOKIE_SECURE or settings.APP_ENV.lower() == "production"
+    return settings.COOKIE_SECURE or settings.APP_ENV.lower() == "production" or settings.COOKIE_SAMESITE.lower() == "none"
 
 
 def _set_session_cookies(response: Response, access_token: str) -> None:
     csrf_token = secrets.token_urlsafe(32)
     max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-    common = {"max_age": max_age, "secure": _cookie_secure(), "samesite": "lax", "path": "/"}
+    common = {"max_age": max_age, "secure": _cookie_secure(), "samesite": settings.COOKIE_SAMESITE.lower(), "path": "/"}
     response.set_cookie(ACCESS_COOKIE, access_token, httponly=True, **common)
     response.set_cookie(CSRF_COOKIE, csrf_token, httponly=False, **common)
 
