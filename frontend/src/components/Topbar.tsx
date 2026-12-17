@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { clearAuthToken, getAuthToken } from "@/lib/api";
+import { clearAuthToken } from "@/lib/api";
 import { Bell, ChevronDown, Globe, LogOut, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
