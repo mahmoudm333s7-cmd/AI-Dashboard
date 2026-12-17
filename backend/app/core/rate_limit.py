@@ -48,7 +48,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             else request.url.path
         )
         key = f"rate-limit:{request.method}:{route_key}:{client_ip}:{bucket}"
-        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
+        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=0.5, socket_connect_timeout=0.25)
         try:
             async with client.pipeline(transaction=True) as pipe:
                 pipe.incr(key)
