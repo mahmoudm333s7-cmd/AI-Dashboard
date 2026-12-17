@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthToken } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 import { isDemoEnabled } from "@/lib/data";
 import Sidebar from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
@@ -20,9 +20,12 @@ export default function DashboardLayout({
   useEffect(() => {
     let active = true;
     const verifyAccess = async () => {
-      if (getAuthToken()) {
+      try {
+        await apiRequest("/auth/me");
         if (active) setAccessChecked(true);
         return;
+      } catch {
+        // No valid cookie session; check demo access next.
       }
       if (await isDemoEnabled()) {
         if (active) setAccessChecked(true);
