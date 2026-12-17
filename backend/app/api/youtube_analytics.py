@@ -99,6 +99,7 @@ async def sync_channel_analytics(
         run.daily_rows_upserted = daily_count
         run.video_rows_upserted = video_count
         run.completed_at = datetime.now(timezone.utc)
+        connection.last_synced_at = run.completed_at
         await db.commit()
     except ReauthorizationRequired:
         await db.rollback()
