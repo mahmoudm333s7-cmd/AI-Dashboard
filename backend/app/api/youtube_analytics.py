@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import get_current_user
@@ -15,8 +15,11 @@ from app.models.models import (
     YouTubeOAuthConnection,
     YouTubeSyncRun,
     YouTubeVideoPeriodMetric,
+    YouTubeAIInsight,
 )
 from app.services.statistics_service import describe, public_engagement_rate
+from app.services.ai_service import AIService
+from app.core.config import settings
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
     sync_youtube_reports,
@@ -361,4 +364,159 @@ async def get_video_statistics(
         "comments": describe([item.comments for item in records]),
         "public_engagement_rate": describe(engagement_rates),
         "note": "Average and Median describe the returned video sample, not every video ever published. Public Engagement Rate is (likes + comments) / views * 100 and is not a YouTube Studio metric.",
+    }
+
+
+
+@router.get("/{connection_id}/insights")
+async def get_saved_ai_insight(
+    connection_id: int,
+    start_date: date,
+    end_date: date,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _owned_connection(db, current_user.id, connection_id)
+    result = await db.execute(
+        select(YouTubeAIInsight).where(
+            YouTubeAIInsight.connection_id == connection_id,
+            YouTubeAIInsight.user_id == current_user.id,
+            YouTubeAIInsight.period_start == start_date,
+            YouTubeAIInsight.period_end == end_date,
+        ).order_by(YouTubeAIInsight.generated_at.desc()).limit(1)
+    )
+    insight = result.scalars().first()
+    if insight is None:
+        raise HTTPException(status_code=404, detail="No AI insight has been generated for this period.")
+    return {
+        "id": insight.id,
+        "period_start": insight.period_start,
+        "period_end": insight.period_end,
+        "provider": insight.provider,
+        "model": insight.model_name,
+        "generated_at": insight.generated_at,
+        "source_facts": insight.source_facts,
+        "insight": insight.insight_payload,
+    }
+
+
+@router.post("/{connection_id}/insights/generate")
+async def generate_ai_insight(
+    connection_id: int,
+    start_date: date,
+    end_date: date,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    connection = await _owned_connection(db, current_user.id, connection_id)
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
+    if not settings.GEMINI_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Optional AI insights are not configured. Add GEMINI_API_KEY on the server.",
+        )
+
+    now = datetime.now(timezone.utc)
+    recent_count = await db.execute(
+        select(func.count(YouTubeAIInsight.id)).where(
+            YouTubeAIInsight.user_id == current_user.id,
+            YouTubeAIInsight.generated_at >= now - timedelta(days=1),
+        )
+    )
+    if int(recent_count.scalar_one() or 0) >= 3:
+        raise HTTPException(
+            status_code=429,
+            detail="AI insight limit reached. You can generate up to three reports per user in 24 hours.",
+        )
+
+    daily_result = await db.execute(
+        select(YouTubeDailyAnalytics).where(
+            YouTubeDailyAnalytics.connection_id == connection.id,
+            YouTubeDailyAnalytics.user_id == current_user.id,
+            YouTubeDailyAnalytics.report_date >= start_date,
+            YouTubeDailyAnalytics.report_date <= end_date,
+        ).order_by(YouTubeDailyAnalytics.report_date.asc())
+    )
+    daily_records = daily_result.scalars().all()
+
+    video_result = await db.execute(
+        select(YouTubeVideoPeriodMetric).where(
+            YouTubeVideoPeriodMetric.connection_id == connection.id,
+            YouTubeVideoPeriodMetric.user_id == current_user.id,
+            YouTubeVideoPeriodMetric.period_start == start_date,
+            YouTubeVideoPeriodMetric.period_end == end_date,
+        ).order_by(YouTubeVideoPeriodMetric.views.desc()).limit(50)
+    )
+    video_records = video_result.scalars().all()
+    if not daily_records and not video_records:
+        raise HTTPException(
+            status_code=404,
+            detail="Sync this date range first. AI insights use stored owner-authorized analytics only.",
+        )
+
+    def total_if_available(values):
+        present = [value for value in values if value is not None]
+        return sum(present) if present else None
+
+    gained = total_if_available([item.subscribers_gained for item in daily_records])
+    lost = total_if_available([item.subscribers_lost for item in daily_records])
+    facts = {
+        "period_start": start_date.isoformat(),
+        "period_end": end_date.isoformat(),
+        "report_timezone": "America/Los_Angeles",
+        "daily_reported_days": len(daily_records),
+        "views_total_reported": total_if_available([item.views for item in daily_records]),
+        "subscriber_metrics_reported_days": sum(
+            item.subscribers_gained is not None and item.subscribers_lost is not None
+            for item in daily_records
+        ),
+        "subscribers_gained_total_reported": gained,
+        "subscribers_lost_total_reported": lost,
+        "net_subscribers_reported": gained - lost if gained is not None and lost is not None else None,
+        "top_video_sample_size": len(video_records),
+        "top_video_views_statistics": describe([item.views for item in video_records]),
+        "top_video_sample": [
+            {
+                "video_id": item.video_id,
+                "views": item.views,
+                "likes": item.likes,
+                "comments": item.comments,
+            }
+            for item in video_records[:5]
+        ],
+        "limitations": [
+            "The video sample contains at most the top 50 videos returned for this period.",
+            "Posting-time performance data is not present.",
+            "Missing dates and metrics are not replaced with zeros.",
+            "These reports can lag behind real-time YouTube Studio metrics.",
+        ],
+    }
+
+    insight = await AIService.get_youtube_analytics_insights(facts)
+    record = YouTubeAIInsight(
+        user_id=current_user.id,
+        connection_id=connection.id,
+        period_start=start_date,
+        period_end=end_date,
+        provider="gemini",
+        model_name=settings.GEMINI_MODEL,
+        prompt_version="youtube-analytics-v1",
+        source_facts=facts,
+        insight_payload=insight.model_dump(),
+        generated_at=now,
+    )
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return {
+        "id": record.id,
+        "period_start": start_date,
+        "period_end": end_date,
+        "provider": record.provider,
+        "model": record.model_name,
+        "generated_at": record.generated_at,
+        "source_facts": facts,
+        "insight": insight.model_dump(),
+        "notice": "This AI request was made only because you explicitly requested it. Provider usage may incur cost.",
     }
