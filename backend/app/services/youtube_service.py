@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import HTTPException
@@ -35,6 +36,20 @@ def _cache_set(key: str, value: Any) -> None:
 
 def validate_channel_identifier(value: str) -> tuple[str, str]:
     identifier = value.strip()
+    if "://" in identifier:
+        parsed = urlparse(identifier)
+        if parsed.scheme not in {"http", "https"} or parsed.netloc.lower() not in {
+            "youtube.com", "www.youtube.com", "m.youtube.com"
+        }:
+            raise HTTPException(status_code=422, detail="Enter a YouTube channel URL, ID, or handle.")
+        parts = [part for part in parsed.path.split("/") if part]
+        if len(parts) == 2 and parts[0] == "channel":
+            identifier = parts[1]
+        elif parts and parts[0].startswith("@"):
+            identifier = parts[0]
+        else:
+            raise HTTPException(status_code=422, detail="Use a channel URL containing /@handle or /channel/CHANNEL_ID.")
+
     if CHANNEL_ID_RE.fullmatch(identifier):
         return "id", identifier
     if HANDLE_RE.fullmatch(identifier):
