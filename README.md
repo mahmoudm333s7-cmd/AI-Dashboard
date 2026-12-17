@@ -10,7 +10,7 @@ A bilingual (Arabic/English), RTL-first dashboard for creators. The current inte
 | 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; awaiting review |
 | 3 | YouTube Data API v3 public channel/video integration | Implementation in review |
 | 4 | Provider ingestion and historical analytics storage | Planned |
-| 5 | Statistical engine and tests | Implemented on PR #5; review pending |
+| 5 | Statistical engine, account registration/login, and YouTube owner OAuth | Implemented on PR #5/#6; review pending |
 | 6 | Growth dashboards and date-range analytics | Planned |
 | 7 | AI insights, privacy controls and production launch | Planned |
 
@@ -80,9 +80,29 @@ The service caches responses in process for 10 minutes by default (`YOUTUBE_CACH
 
 - The API key must be configured locally or in the deployment environment before live lookups work.
 - The cache is process-local and is cleared on restart; distributed caching is a later hardening task.
-- No historical backfill, scheduled refresh, OAuth, or private YouTube Analytics access is included.
-- The frontend still needs a production responsive/accessibility pass and a full user authentication flow.
-- The current branch adds a tested descriptive-statistics core; it is not yet wired into the dashboard.\n- OAuth, encrypted token storage, persistent historical ingestion, scheduled sync, and growth charts remain planned.
+- YouTube OAuth account linking is implemented on the current feature branch but requires Google OAuth credentials and a token-encryption key before it can be used. Historical backfill and scheduled analytics sync are not implemented yet.
+- The frontend has basic registration/login and protected dashboard routes; production session hardening (preferably HttpOnly secure cookies) and a full accessibility pass remain.
+- The statistics core is not yet wired into the analytics dashboard.\n- OAuth, encrypted token storage, persistent historical ingestion, scheduled sync, and growth charts remain planned.
+
+## Configure owner-authorized YouTube OAuth
+
+1. In Google Cloud Console, enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. Configure the OAuth consent screen and add your Google account as a test user while the app is in Testing.
+3. Create an OAuth Client ID of type **Web application**.
+4. Add this exact Authorized redirect URI: `http://localhost:8000/api/v1/oauth/youtube/callback`.
+5. In `backend/.env`, set:
+   - `GOOGLE_OAUTH_CLIENT_ID`
+   - `GOOGLE_OAUTH_CLIENT_SECRET`
+   - `GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/oauth/youtube/callback`
+   - `OAUTH_TOKEN_ENCRYPTION_KEY` (generate with the command below)
+   - `FRONTEND_BASE_URL=http://localhost:3000`
+6. Generate a Fernet key with:
+   `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+7. Keep the OAuth client secret and encryption key only in the backend environment. Never send them to the frontend or commit them.
+
+The integration requests only `youtube.readonly` and `yt-analytics.readonly`. It uses state validation and PKCE, encrypts tokens in the backend, lists only channels returned for the consenting Google account, and supports disconnect/revocation. If Google does not return a refresh token, the connection is marked `limited_session` and cannot support reliable background sync after the access token expires.
+
+The OAuth callback is not live-tested until valid Google credentials and a matching redirect URI are configured. New OAuth tables are created by the current development startup schema setup; production rollout still needs a managed migration process (for example Alembic) before deployment.
 
 ## Platform data policy and implementation plan\n\nThe platform is read-only: public data comes from documented provider APIs, while private analytics require explicit owner consent through official OAuth. An API key alone is not owner consent. See [the data access policy](docs/platform-data-access-policy.md) and [the seven-stage architecture plan](docs/social-analytics-architecture.md).\n\nThe statistics service is in `backend/app/services/statistics_service.py`. It reports Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, Trimmed Average, outliers, Public Engagement Rate, and a clearly labeled lifetime average per-day rate. It excludes missing values, preserves zero, and returns null when a metric cannot be calculated.\n\n## Official references
 
