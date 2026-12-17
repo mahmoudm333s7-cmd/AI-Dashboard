@@ -116,6 +116,12 @@ export default function IntegrationsPage() {
   };
 
   const disconnectYoutube = async (connectionId: number) => {
+    const confirmed = window.confirm(
+      isArabic
+        ? "فصل القناة سيحذف بيانات التحليلات المستوردة المرتبطة بها من المنصة. هل تريد المتابعة؟"
+        : "Disconnecting this channel will delete its imported analytics history from the platform. Continue?",
+    );
+    if (!confirmed) return;
     setDisconnectingId(connectionId);
     setError(null);
     try {
@@ -337,6 +343,9 @@ export default function IntegrationsPage() {
                         {channel.status === "active"
                           ? (isArabic ? "مزامنة خلفية متاحة" : "Background access available")
                           : (isArabic ? "جلسة مؤقتة — قد تحتاج لإعادة الربط" : "Limited session — reconnect may be required")}
+                        {channel.last_synced_at
+                          ? ` · ${isArabic ? "آخر مزامنة" : "Last sync"}: ${new Date(channel.last_synced_at).toLocaleDateString()}`
+                          : ` · ${isArabic ? "لم تتم المزامنة بعد" : "Not synced yet"}`}
                       </p>
                     </div>
                   </div>

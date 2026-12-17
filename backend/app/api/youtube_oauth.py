@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.models import User, YouTubeOAuthConnection, YouTubeOAuthState
+from app.models.models import User, YouTubeOAuthConnection, YouTubeOAuthState, YouTubeChannelMetadata
 from app.services.youtube_oauth_service import (
     OAuthProviderError,
     build_authorization_url,
@@ -156,6 +156,14 @@ async def youtube_oauth_callback(
     for channel in channels:
         channel_id = channel["id"]
         snippet = channel.get("snippet", {})
+        published_at = snippet.get("publishedAt")
+        try:
+            channel_created_at = (
+                datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+                if published_at else None
+            )
+        except (TypeError, ValueError):
+            channel_created_at = None
         thumbnails = snippet.get("thumbnails") or {}
         thumbnail = (
             (thumbnails.get("high") or thumbnails.get("medium") or thumbnails.get("default") or {}).get("url")
@@ -194,6 +202,22 @@ async def youtube_oauth_callback(
             connection.status = (
                 "active" if connection.refresh_token_encrypted else "limited_session"
             )
+        await db.flush()
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.connection_id == connection.id,
+                YouTubeChannelMetadata.user_id == owner.id,
+            )
+        )
+        channel_metadata = metadata_result.scalars().first()
+        if channel_metadata is None:
+            db.add(YouTubeChannelMetadata(
+                user_id=owner.id,
+                connection_id=connection.id,
+                channel_created_at=channel_created_at,
+            ))
+        elif channel_created_at is not None:
+            channel_metadata.channel_created_at = channel_created_at
         saved += 1
 
     await db.commit()
@@ -213,6 +237,20 @@ async def list_youtube_connections(
         )
         .order_by(YouTubeOAuthConnection.connected_at.desc())
     )
+    connections = result.scalars().all()
+    connection_ids = [item.id for item in connections]
+    metadata_by_connection = {}
+    if connection_ids:
+        metadata_result = await db.execute(
+            select(YouTubeChannelMetadata).where(
+                YouTubeChannelMetadata.user_id == current_user.id,
+                YouTubeChannelMetadata.connection_id.in_(connection_ids),
+            )
+        )
+        metadata_by_connection = {
+            item.connection_id: item for item in metadata_result.scalars().all()
+        }
+
     return [
         {
             "id": item.id,
@@ -220,13 +258,15 @@ async def list_youtube_connections(
             "external_account_id": item.external_account_id,
             "account_name": item.account_name,
             "account_avatar": item.account_avatar,
+            "channel_created_at": metadata_by_connection.get(item.id).channel_created_at if item.id in metadata_by_connection else None,
             "status": item.status,
             "has_refresh_token": bool(item.refresh_token_encrypted),
             "granted_scopes": item.granted_scopes.split() if item.granted_scopes else [],
             "connected_at": item.connected_at,
             "token_expires_at": item.token_expires_at,
+            "last_synced_at": metadata_by_connection.get(item.id).last_synced_at if item.id in metadata_by_connection else None,
         }
-        for item in result.scalars().all()
+        for item in connections
     ]
 
 
@@ -261,8 +301,8 @@ async def disconnect_youtube_connection(
         "status": "disconnected",
         "provider_revocation": "confirmed" if revoked else "not_confirmed",
         "message": (
-            "Local credentials deleted. Google revocation was confirmed."
+            "Local credentials and stored analytics were deleted. Google revocation was confirmed."
             if revoked
-            else "Local credentials deleted. If needed, revoke the app in your Google Account permissions."
+            else "Local credentials and stored analytics were deleted. If needed, revoke the app in your Google Account permissions."
         ),
     }

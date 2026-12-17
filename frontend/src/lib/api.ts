@@ -157,6 +157,8 @@ export interface YouTubeOAuthConnection {
   granted_scopes: string[];
   connected_at: string;
   token_expires_at: string | null;
+  channel_created_at: string | null;
+  last_synced_at: string | null;
 }
 
 export function listYouTubeOAuthConnections(): Promise<YouTubeOAuthConnection[]> {
@@ -177,4 +179,116 @@ export function disconnectYouTubeOAuth(connectionId: number): Promise<{
   message: string;
 }> {
   return apiRequest<{ status: string; provider_revocation: string; message: string }>(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
+}
+
+
+export interface YouTubeDailyGrowthPoint {
+  date: string;
+  views: number | null;
+  subscribers_gained: number | null;
+  subscribers_lost: number | null;
+  net_subscribers: number | null;
+  cumulative_net_subscriber_change: number | null;
+}
+
+export interface YouTubeMonthlyGrowthPoint {
+  month: string;
+  views: number | null;
+  subscribers_gained: number | null;
+  subscribers_lost: number | null;
+  net_subscribers: number | null;
+}
+
+export interface YouTubeGrowthResponse {
+  connection_id: number;
+  report_timezone: string;
+  sample_days: number;
+  earliest_available_date: string | null;
+  latest_available_date: string | null;
+  daily: YouTubeDailyGrowthPoint[];
+  monthly: YouTubeMonthlyGrowthPoint[];
+  note: string;
+}
+
+export interface YouTubeTopVideo {
+  video_id: string;
+  title: string | null;
+  thumbnail_url: string | null;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  fetched_at: string;
+}
+
+export async function syncYouTubeAnalytics(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<{ status: string; daily_rows_upserted: number; video_rows_upserted: number }> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<{ status: string; daily_rows_upserted: number; video_rows_upserted: number }>(
+    `/youtube/analytics/${connectionId}/sync?${query.toString()}`,
+    { method: "POST" },
+  );
+}
+
+export function getYouTubeGrowth(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<YouTubeGrowthResponse> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<YouTubeGrowthResponse>(
+    `/youtube/analytics/${connectionId}/growth?${query.toString()}`,
+  );
+}
+
+export function getYouTubeTopVideos(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<{ count: number; videos: YouTubeTopVideo[] }> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<{ count: number; videos: YouTubeTopVideo[] }>(
+    `/youtube/analytics/${connectionId}/top-videos?${query.toString()}`,
+  );
+}
+
+
+export interface DescriptiveStatistics {
+  sample_size: number;
+  average: number | null;
+  median: number | null;
+  standard_deviation: number | null;
+  variance: number | null;
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  coefficient_of_variation: number | null;
+  trimmed_average: number | null;
+  outliers: number[];
+}
+
+export interface YouTubeVideoStatistics {
+  connection_id: number;
+  period_start: string;
+  period_end: string;
+  sample_size: number;
+  sample_scope: string;
+  views: DescriptiveStatistics;
+  likes: DescriptiveStatistics;
+  comments: DescriptiveStatistics;
+  public_engagement_rate: DescriptiveStatistics;
+  note: string;
+}
+
+export function getYouTubeVideoStatistics(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<YouTubeVideoStatistics> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<YouTubeVideoStatistics>(
+    `/youtube/analytics/${connectionId}/statistics?${query.toString()}`,
+  );
 }
