@@ -168,7 +168,7 @@ export function startYouTubeOAuth(): Promise<{
   expires_in: number;
   scopes: string[];
 }> {
-  return apiRequest("/oauth/youtube/authorize", { method: "POST" });
+  return apiRequest<{ authorization_url: string; expires_in: number; scopes: string[] }>("/oauth/youtube/authorize", { method: "POST" });
 }
 
 export function disconnectYouTubeOAuth(connectionId: number): Promise<{
@@ -176,5 +176,5 @@ export function disconnectYouTubeOAuth(connectionId: number): Promise<{
   provider_revocation: string;
   message: string;
 }> {
-  return apiRequest(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
+  return apiRequest<{ status: string; provider_revocation: string; message: string }>(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
 }
