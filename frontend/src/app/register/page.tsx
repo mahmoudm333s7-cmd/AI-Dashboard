@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiRequest, setAuthToken } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 
 function safeNextPath(): string {
   const candidate = new URLSearchParams(window.location.search).get("next");
@@ -30,12 +30,11 @@ export default function RegisterPage() {
         body: JSON.stringify({ full_name: fullName || null, email, password }),
       });
       const body = new URLSearchParams({ username: email, password });
-      const result = await apiRequest<{ access_token: string }>("/auth/login", {
+      await apiRequest<{ authenticated: boolean }>("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body,
       });
-      setAuthToken(result.access_token);
       router.replace(safeNextPath());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Account creation failed.");

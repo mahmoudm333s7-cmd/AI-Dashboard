@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from contextlib import asynccontextmanager
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.api.auth import get_current_user
 from app.core.database import get_db
@@ -28,6 +32,33 @@ from app.services.youtube_analytics_service import (
 from app.services.youtube_oauth_service import OAuthProviderError
 
 router = APIRouter(prefix="/youtube/analytics", tags=["YouTube Owner Analytics"])
+
+
+@asynccontextmanager
+async def _connection_sync_lock(connection_id: int):
+    """Share the worker lock so manual and scheduled syncs cannot overlap."""
+    client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
+    key = f"ai-dashboard:youtube-sync:connection:{connection_id}"
+    token = secrets.token_urlsafe(24)
+    try:
+        try:
+            acquired = await client.set(key, token, nx=True, ex=6 * 60 * 60)
+        except RedisError as exc:
+            raise HTTPException(status_code=503, detail="Sync coordination is unavailable. Try again later.") from exc
+        if not acquired:
+            raise HTTPException(status_code=409, detail="A sync is already running for this YouTube channel.")
+        try:
+            yield
+        finally:
+            try:
+                await client.eval(
+                    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                    1, key, token,
+                )
+            except RedisError:
+                pass
+    finally:
+        await client.aclose()
 
 
 async def _owned_connection(
@@ -88,94 +119,95 @@ async def sync_channel_analytics(
             detail="Sync windows are limited to 365 days. Run multiple bounded backfills for older history.",
         )
 
-    run = YouTubeSyncRun(
-        user_id=current_user.id,
-        connection_id=connection.id,
-        requested_start_date=selected_start,
-        requested_end_date=selected_end,
-        status="running",
-    )
-    db.add(run)
-    await db.commit()
-    await db.refresh(run)
+    async with _connection_sync_lock(connection.id):
+        run = YouTubeSyncRun(
+            user_id=current_user.id,
+            connection_id=connection.id,
+            requested_start_date=selected_start,
+            requested_end_date=selected_end,
+            status="running",
+        )
+        db.add(run)
+        await db.commit()
+        await db.refresh(run)
 
-    try:
-        daily_count, video_count = await sync_youtube_reports(
-            db,
-            connection,
-            start_date=selected_start,
-            end_date=selected_end,
-        )
-        run.status = "completed"
-        run.daily_rows_upserted = daily_count
-        run.video_rows_upserted = video_count
-        run.completed_at = datetime.now(timezone.utc)
-        metadata_result = await db.execute(
-            select(YouTubeChannelMetadata).where(
-                YouTubeChannelMetadata.connection_id == connection.id,
-                YouTubeChannelMetadata.user_id == current_user.id,
+        try:
+            daily_count, video_count = await sync_youtube_reports(
+                db,
+                connection,
+                start_date=selected_start,
+                end_date=selected_end,
             )
-        )
-        channel_metadata = metadata_result.scalars().first()
-        if channel_metadata is None:
-            channel_metadata = YouTubeChannelMetadata(
-                user_id=current_user.id,
-                connection_id=connection.id,
+            run.status = "completed"
+            run.daily_rows_upserted = daily_count
+            run.video_rows_upserted = video_count
+            run.completed_at = datetime.now(timezone.utc)
+            metadata_result = await db.execute(
+                select(YouTubeChannelMetadata).where(
+                    YouTubeChannelMetadata.connection_id == connection.id,
+                    YouTubeChannelMetadata.user_id == current_user.id,
+                )
             )
-            db.add(channel_metadata)
-        channel_metadata.last_synced_at = run.completed_at
-        await db.commit()
-    except ReauthorizationRequired:
-        await db.rollback()
-        failed_run = await db.get(YouTubeSyncRun, run.id)
-        failed_connection = await db.get(YouTubeOAuthConnection, connection.id)
-        if failed_connection:
-            failed_connection.status = "reauthorization_required"
-        if failed_run:
-            failed_run.status = "reauthorization_required"
-            failed_run.error_code = "reauthorization_required"
-            failed_run.completed_at = datetime.now(timezone.utc)
-        await db.commit()
-        raise HTTPException(
-            status_code=409,
-            detail="Reconnect this YouTube channel to continue syncing private analytics.",
-        )
-    except OAuthProviderError:
-        await db.rollback()
-        failed_run = await db.get(YouTubeSyncRun, run.id)
-        if failed_run:
-            failed_run.status = "failed"
-            failed_run.error_code = "provider_error"
-            failed_run.completed_at = datetime.now(timezone.utc)
-        await db.commit()
-        raise HTTPException(
-            status_code=502,
-            detail="YouTube Analytics could not complete this sync. Try again later.",
-        )
-    except Exception as exc:
-        await db.rollback()
-        failed_run = await db.get(YouTubeSyncRun, run.id)
-        if failed_run:
-            failed_run.status = "failed"
-            failed_run.error_code = "internal_error"
-            failed_run.completed_at = datetime.now(timezone.utc)
-        await db.commit()
-        raise HTTPException(
-            status_code=500,
-            detail="The analytics sync failed unexpectedly. No successful sync was recorded.",
-        ) from exc
+            channel_metadata = metadata_result.scalars().first()
+            if channel_metadata is None:
+                channel_metadata = YouTubeChannelMetadata(
+                    user_id=current_user.id,
+                    connection_id=connection.id,
+                )
+                db.add(channel_metadata)
+            channel_metadata.last_synced_at = run.completed_at
+            await db.commit()
+        except ReauthorizationRequired:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            failed_connection = await db.get(YouTubeOAuthConnection, connection.id)
+            if failed_connection:
+                failed_connection.status = "reauthorization_required"
+            if failed_run:
+                failed_run.status = "reauthorization_required"
+                failed_run.error_code = "reauthorization_required"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            raise HTTPException(
+                status_code=409,
+                detail="Reconnect this YouTube channel to continue syncing private analytics.",
+            )
+        except OAuthProviderError:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if failed_run:
+                failed_run.status = "failed"
+                failed_run.error_code = "provider_error"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            raise HTTPException(
+                status_code=502,
+                detail="YouTube Analytics could not complete this sync. Try again later.",
+            )
+        except Exception as exc:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if failed_run:
+                failed_run.status = "failed"
+                failed_run.error_code = "internal_error"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            raise HTTPException(
+                status_code=500,
+                detail="The analytics sync failed unexpectedly. No successful sync was recorded.",
+            ) from exc
 
-    return {
-        "sync_id": run.id,
-        "status": run.status,
-        "connection_id": connection.id,
-        "start_date": selected_start,
-        "end_date": selected_end,
-        "report_timezone": "America/Los_Angeles",
-        "daily_rows_upserted": daily_count,
-        "video_rows_upserted": video_count,
-        "message": "No missing dates or metrics were filled with synthetic values.",
-    }
+        return {
+            "sync_id": run.id,
+            "status": run.status,
+            "connection_id": connection.id,
+            "start_date": selected_start,
+            "end_date": selected_end,
+            "report_timezone": "America/Los_Angeles",
+            "daily_rows_upserted": daily_count,
+            "video_rows_upserted": video_count,
+            "message": "No missing dates or metrics were filled with synthetic values.",
+        }
 
 
 @router.get("/{connection_id}/growth")

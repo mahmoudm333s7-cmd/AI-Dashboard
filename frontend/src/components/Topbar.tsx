@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { clearAuthToken } from "@/lib/api";
+import { apiRequest, clearAuthToken } from "@/lib/api";
 import { Bell, ChevronDown, Globe, LogOut, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -13,9 +13,13 @@ export default function Topbar() {
   const router = useRouter();
   const { language, setLanguage, t, dir } = useLanguage();
 
-  const signOut = () => {
-    clearAuthToken();
-    router.push("/login");
+  const signOut = async () => {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } finally {
+      clearAuthToken();
+      router.push("/login");
+    }
   };
 
   // Test connection to FastAPI local server

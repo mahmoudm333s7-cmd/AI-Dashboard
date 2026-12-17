@@ -9,8 +9,9 @@ import pytest
 
 # Configure the app before importing it.
 _tmpdir = tempfile.mkdtemp()
-os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key-for-ci-32-bytes")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmpdir}/test.db"
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -31,12 +32,17 @@ def auth_headers(client):
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Smoke Test"},
     )
+    csrf_response = client.get("/api/v1/auth/csrf")
+    csrf = csrf_response.json()["csrf_token"]
     response = client.post(
         "/api/v1/auth/login",
         data={"username": email, "password": password},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
     )
     assert response.status_code == 200, response.text
-    token = response.json()["access_token"]
+    token = response.cookies.get("access_token")
+    assert token
+    client.cookies.clear()
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -229,3 +235,46 @@ def test_youtube_owner_analytics_endpoints_scope_connection_to_current_user(clie
     assert response.status_code == 404
     response = client.get("/api/v1/youtube/analytics/999999/statistics?start_date=2026-01-01&end_date=2026-01-31", headers=auth_headers)
     assert response.status_code == 404
+
+
+def test_browser_login_uses_httponly_cookie_and_csrf(client):
+    email = "cookie-session@example.com"
+    password = "cookie-test-password"
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password, "full_name": "Cookie Test"},
+    )
+    csrf_response = client.get("/api/v1/auth/csrf")
+    csrf = csrf_response.json()["csrf_token"]
+    response = client.post(
+        "/api/v1/auth/login",
+        data={"username": email, "password": password},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 200
+    assert response.json()["authenticated"] is True
+    assert response.json()["token_type"] == "cookie"
+    assert response.json()["csrf_token"]
+    assert "access_token" not in response.json()
+    set_cookie = response.headers.get("set-cookie", "")
+    assert "access_token=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert client.get("/api/v1/auth/me").status_code == 200
+
+    # Cookie-authenticated unsafe requests must carry the double-submit token.
+    assert client.post("/api/v1/oauth/youtube/authorize", headers={"Origin": "http://localhost:3000"}).status_code == 403
+    csrf = client.cookies.get("csrf_token")
+    assert csrf
+    denied = client.post(
+        "/api/v1/oauth/youtube/authorize",
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
+    )
+    assert denied.status_code == 503  # CSRF passed; provider setup is absent.
+
+    signed_out = client.post(
+        "/api/v1/auth/logout",
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
+    )
+    assert signed_out.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
+    client.cookies.clear()
