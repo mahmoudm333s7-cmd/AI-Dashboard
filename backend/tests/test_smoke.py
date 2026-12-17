@@ -259,18 +259,18 @@ def test_browser_login_uses_httponly_cookie_and_csrf(client):
     assert client.get("/api/v1/auth/me").status_code == 200
 
     # Cookie-authenticated unsafe requests must carry the double-submit token.
-    assert client.post("/api/v1/oauth/youtube/authorize").status_code == 403
+    assert client.post("/api/v1/oauth/youtube/authorize", headers={"Origin": "http://localhost:3000"}).status_code == 403
     csrf = client.cookies.get("csrf_token")
     assert csrf
     denied = client.post(
         "/api/v1/oauth/youtube/authorize",
-        headers={"X-CSRF-Token": csrf},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
     )
     assert denied.status_code == 503  # CSRF passed; provider setup is absent.
 
     signed_out = client.post(
         "/api/v1/auth/logout",
-        headers={"X-CSRF-Token": csrf},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
     )
     assert signed_out.status_code == 200
     assert client.get("/api/v1/auth/me").status_code == 401
