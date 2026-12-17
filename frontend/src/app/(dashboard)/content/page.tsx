@@ -12,7 +12,7 @@ import {
   Send,
   Zap
 } from "lucide-react";
-import { Linkedin, Youtube, Instagram } from "@/components/BrandIcons";
+import { Youtube } from "@/components/BrandIcons";
 import { apiRequest } from "@/lib/api";
 
 export default function ContentStudioPage() {
@@ -29,7 +29,11 @@ export default function ContentStudioPage() {
     if (!topic) return;
     setLoading(true);
     try {
-      const res = await apiRequest("/ai/generate", {
+      const res = await apiRequest<{
+        generated_text: string;
+        key_ideas?: string[];
+        hashtags?: string[];
+      }>("/ai/generate", {
         method: "POST",
         body: JSON.stringify({
           platform,
@@ -246,6 +250,9 @@ export default function ContentStudioPage() {
         <div className="flex items-center gap-2 border-b border-border/60 pb-3">
           <Eye className="w-4 h-4 text-emerald-400" />
           <h3 className="font-bold text-white text-base">معاينة المنشور المباشرة (Live Mockup Preview)</h3>
+          <span className="text-[10px] text-zinc-500 border border-zinc-700 rounded-full px-2 py-0.5">
+            معاينة تصميم فقط — بلا أرقام حقيقية
+          </span>
         </div>
 
         <div className="flex items-center justify-center bg-zinc-950/60 p-4 md:p-8 rounded-xl border border-border/40">
@@ -260,7 +267,7 @@ export default function ContentStudioPage() {
                 </div>
                 <div>
                   <h4 className="font-bold text-sm text-[#f3f5f7] flex items-center gap-1">
-                    رائد الأعمال الذكي <span className="text-[10px] text-zinc-500 font-normal">. درجة 1</span>
+                    — <span className="text-[10px] text-zinc-500 font-normal">معاينة</span>
                   </h4>
                   <p className="text-[10px] text-zinc-400 leading-tight">SaaS Founder | AI Enthusiast</p>
                   <p className="text-[9px] text-zinc-500 mt-0.5">منذ ساعة • 🌐</p>
@@ -288,7 +295,6 @@ export default function ContentStudioPage() {
                 <div className="p-3 bg-red-650 rounded-full text-white cursor-pointer hover:scale-105 transition-transform flex items-center justify-center">
                   <Youtube className="w-8 h-8 fill-white text-transparent" />
                 </div>
-                <span className="absolute bottom-2 left-2 bg-black/80 px-2 py-0.5 rounded text-[10px] font-mono">10:45</span>
               </div>
 
               {/* Title & info */}
@@ -297,7 +303,7 @@ export default function ContentStudioPage() {
                   {topic ? `الذكاء الاصطناعي والمستقبل: شرح لـ ${topic}` : "عنوان فيديو اليوتيوب الرائع سيظهر هنا..."}
                 </h4>
                 <div className="flex items-center justify-between text-[10px] text-zinc-500 mt-2">
-                  <span>1.2K مشاهدة • منذ يومين</span>
+                  <span>—</span>
                   <span className="bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-full font-bold">اشتراك</span>
                 </div>
 
@@ -318,7 +324,7 @@ export default function ContentStudioPage() {
                   <div className="w-8 h-8 rounded-full overflow-hidden bg-primary/20 border border-primary/30 flex items-center justify-center text-white text-xs font-bold font-mono">
                     AI
                   </div>
-                  <span className="font-bold text-xs">saas_founder</span>
+                  <span className="font-bold text-xs">—</span>
                 </div>
                 <span className="text-zinc-500 font-bold">•••</span>
               </div>
@@ -342,7 +348,7 @@ export default function ContentStudioPage() {
                 
                 {/* Description snippet */}
                 <div className="text-xs leading-relaxed text-zinc-200">
-                  <span className="font-bold ml-1.5">saas_founder</span>
+                  <span className="font-bold ml-1.5">—</span>
                   <span className="text-zinc-300 select-none whitespace-pre-line">{editorText || "سيظهر هنا شرح كابشن انستجرام الرائع..."}</span>
                 </div>
               </div>

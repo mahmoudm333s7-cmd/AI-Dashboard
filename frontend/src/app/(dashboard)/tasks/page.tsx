@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { CheckSquare, Plus, Trash2, Calendar, TrendingUp } from "lucide-react";
+import { CheckSquare, Plus, Trash2, TrendingUp } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 
 interface Task {

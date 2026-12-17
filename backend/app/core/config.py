@@ -1,6 +1,9 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from typing import List
+
+# Placeholders that must never sign a real token.
+INSECURE_SECRET_KEYS = {"", "change-me", "changeme", "supersecretkey", "secret"}
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Mahmoud Khalaf-Allah Dashboard"
@@ -9,7 +12,9 @@ class Settings(BaseSettings):
     # =========================
     # SECURITY
     # =========================
-    SECRET_KEY: str = "supersecretkey"
+    # No usable default: a committed signing key would let anyone forge tokens.
+    # Copy .env.example to backend/.env and generate one.
+    SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
 
@@ -45,6 +50,16 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [i.strip() for i in v.split(",")]
         return v
+
+    @model_validator(mode="after")
+    def check_secret_key(self):
+        if self.SECRET_KEY.strip().lower() in INSECURE_SECRET_KEYS:
+            raise ValueError(
+                "SECRET_KEY is missing or still a placeholder. Copy .env.example to "
+                "backend/.env and set a random value: "
+                'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return self
 
     model_config = SettingsConfigDict(
         env_file=".env",

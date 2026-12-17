@@ -1,15 +1,14 @@
 export interface TranslationDict {
+  // Brand & landing
   brandName: string;
   brandSlogan: string;
-  tagline: string;
   homeTitle1: string;
   homeTitle2: string;
   homeSubtitle: string;
   enterDashboard: string;
-  featuresTitle: string;
   footerRights: string;
-  
-  // Sidebar
+
+  // Navigation
   navHome: string;
   navAnalytics: string;
   navStudio: string;
@@ -17,90 +16,90 @@ export interface TranslationDict {
   navIntegrations: string;
   navSettings: string;
   navTasks: string;
-  navCareer: string;
-  
-  // Topbar
+
+  // Top bar
   searchPlaceholder: string;
   apiConnected: string;
-  mockMode: string;
+  apiOffline: string;
   recentNotifications: string;
-  notificationChat: string;
-  notificationEngagement: string;
-  notificationYoutube: string;
-  timeAgo5m: string;
-  timeAgo2h: string;
-  timeAgo1d: string;
+  noNotifications: string;
   userTitle: string;
   userRole: string;
 
-  // Dashboard
+  // Shared states
+  errorTitle: string;
+  errorRetry: string;
+  comingSoon: string;
+  comingSoonReason: string;
+  demoBadge: string;
+
+  // KPIs
+  kpiTotalViews: string;
+  kpiEngagement: string;
+  kpiCommentsShares: string;
+  kpiPositiveShare: string;
+  kpiSampleSize: string;
+  kpiNoSample: string;
+
+  // Overview page
   overviewTitle: string;
   overviewSubtitle: string;
   refreshBtn: string;
   chartTitle: string;
   chartViews: string;
   chartInteraction: string;
+  chartEmpty: string;
   aiReportTitle: string;
-  aiQuestionSuccess: string;
-  aiQuestionSuccessDesc: string;
-  aiNextRecommendation: string;
-  aiNextRecommendationDesc: string;
+  aiEmptyTitle: string;
+  aiEmptyBody: string;
   aiUpdatedTime: string;
-  
-  // Integrations
+  recentContentTitle: string;
+  filterAll: string;
+  loadingContent: string;
+  noPostsYet: string;
+  tablePost: string;
+  tablePlatform: string;
+  tableViews: string;
+  tableLikes: string;
+  tableEngagement: string;
+  tableSentiment: string;
+  sentimentPositive: string;
+  sentimentOther: string;
+
+  // Analytics page
+  analyticsTitle: string;
+  analyticsSubtitle: string;
+  analyticsEmptyTitle: string;
+  analyticsEmptyBody: string;
+  insightTitle: string;
+  insightStrength: string;
+  insightWeakness: string;
+  insightNext: string;
+  insightHashtags: string;
+  insightBestTime: string;
+
+  // Integrations page
   integrationsTitle: string;
   integrationsSubtitle: string;
   socialIntegrations: string;
+  statusConnected: string;
+  statusNotConnected: string;
+  statusComingSoon: string;
+  reasonYoutube: string;
+  reasonComingSoon: string;
   n8nGate: string;
+  n8nScenario: string;
   n8nRecommend: string;
   n8nWebhookUrl: string;
-  n8nConnected: string;
-  n8nConnectBtn: string;
+  n8nSaveBtn: string;
+  n8nSavedLocally: string;
   n8nHowTo: string;
   n8nStep1: string;
   n8nStep2: string;
   n8nStep3: string;
   n8nStep4: string;
-  connectBtn: string;
-  disconnectBtn: string;
-  activeBadge: string;
-  connectModalTitle: string;
-  connectModalKeyLabel: string;
-  connectModalSave: string;
-  connectModalCancel: string;
 
-  // Assistant
-  assistantTitle: string;
-  assistantSubtitle: string;
-  aiMemoryTitle: string;
-  aiMemoryDesc: string;
-  aiMemoryTone: string;
-  aiMemoryAudience: string;
-  aiMemoryPulse: string;
-  chatTitle: string;
-  chatPulseReady: string;
-  chatInputPlaceholder: string;
-  chatListening: string;
-  voiceTooltip: string;
-  quickPrompt1: string;
-  quickPrompt2: string;
-  quickPrompt3: string;
-
-  // Settings
-  settingsTitle: string;
-  settingsSubtitle: string;
-  settingsProfileTitle: string;
-  settingsToneLabel: string;
-  settingsTonePlaceholder: string;
-  settingsAudienceLabel: string;
-  settingsAudiencePlaceholder: string;
-  settingsSaveProfile: string;
-  settingsProfileSuccess: string;
-  settingsKeysTitle: string;
-  settingsSaveKeys: string;
-  settingsKeysSuccess: string;
-
-  // Tasks
+  // Tasks page
   tasksTitle: string;
   tasksSubtitle: string;
   tasksProgressTitle: string;
@@ -113,231 +112,229 @@ export interface TranslationDict {
   weeklyTab: string;
   monthlyTab: string;
   noTasks: string;
-  taskCompleted: string;
-  taskPending: string;
 }
 
 export const translations: Record<"ar" | "en", TranslationDict> = {
   ar: {
     brandName: "محمود خلف الله AI",
-    brandSlogan: "جيل جديد من لوحات تحكم الـ SaaS الذكية",
-    tagline: "جيل جديد من لوحات تحكم الـ SaaS الذكية",
-    homeTitle1: "منصة إدارة المحتوى",
-    homeTitle2: "المعززة بالذكاء الاصطناعي",
-    homeSubtitle: "اربط حسابات التواصل الخاصة بك، حلل أداء قنواتك بدقة تفاعلية بالغة، وصغ منشوراتك القادمة بمساعدة محرك ذاكرة المساعد الذكي المدعوم بـ n8n.",
-    enterDashboard: "دخول لوحة التحكم والتحليلات",
-    featuresTitle: "الميزات المتقدمة للمنصة",
-    footerRights: "© 2026 محمود خلف الله AI Co. جميع الحقوق محفوظة. مصمم بفخامة وتفرد.",
-    
+    brandSlogan: "لوحة تحكم محتوى YouTube بالذكاء الاصطناعي",
+    homeTitle1: "لوحة تحكم المحتوى",
+    homeTitle2: "المبنية على أرقامك أنت",
+    homeSubtitle:
+      "حلّل قناتك، واعرف ما ينجح ولماذا، واحصل على أفكار فيديوهات مبنية على بيانات قناتك الحقيقية.",
+    enterDashboard: "دخول لوحة التحكم",
+    footerRights: "© 2026 محمود خلف الله AI. جميع الحقوق محفوظة.",
+
     navHome: "الرئيسية",
     navAnalytics: "التحليلات",
-    navStudio: "الاستوديو الذكي",
-    navAssistant: "المساعد الصوتي والدردشة",
+    navStudio: "الاستوديو",
+    navAssistant: "المساعد",
     navIntegrations: "ربط الحسابات",
     navSettings: "الإعدادات",
-    navTasks: "المهام اليومية والخطط",
-    navCareer: "مسار المهنة الذكي (Career)",
-    
-    searchPlaceholder: "البحث الفوري... (CMD + K)",
+    navTasks: "المهام",
+
+    searchPlaceholder: "البحث الفوري...",
     apiConnected: "خادم الـ API متصل",
-    mockMode: "وضع المحاكاة المستقل",
+    apiOffline: "الـ API غير متاح",
     recentNotifications: "التنبيهات الأخيرة",
-    notificationChat: "🤖 كتب لك المساعد الذكي مسودة منشور LinkedIn جديدة!",
-    notificationEngagement: "📈 حقق منشورك الأخير تفاعلاً أعلى بنسبة 45%!",
-    notificationYoutube: "🔗 تم ربط حساب YouTube بنجاح.",
-    timeAgo5m: "منذ 5 دقائق",
-    timeAgo2h: "منذ ساعتين",
-    timeAgo1d: "منذ يوم",
+    noNotifications: "لا توجد تنبيهات حتى الآن.",
     userTitle: "محمود خلف الله",
-    userRole: "رائد أعمال SaaS",
+    userRole: "صانع محتوى",
+
+    errorTitle: "تعذر تحميل البيانات",
+    errorRetry: "إعادة المحاولة",
+    comingSoon: "قريبًا",
+    comingSoonReason: "هذه المنصة غير مدعومة في الإصدار الأول.",
+    demoBadge: "بيانات تجريبية",
+
+    kpiTotalViews: "إجمالي المشاهدات",
+    kpiEngagement: "معدل التفاعل",
+    kpiCommentsShares: "التعليقات والمشاركات",
+    kpiPositiveShare: "نسبة التعليقات الإيجابية",
+    kpiSampleSize: "n =",
+    kpiNoSample: "لا بيانات",
 
     overviewTitle: "نظرة عامة على الأداء",
-    overviewSubtitle: "مرحباً بك مجدداً! إليك ملخص ذكي لأداء قنواتك ومحتواك هذا الأسبوع.",
+    overviewSubtitle: "المؤشرات محسوبة من بيانات قناتك المسجلة، وليست أرقامًا تقديرية.",
     refreshBtn: "تحديث البيانات",
-    chartTitle: "منحنى المشاهدات والتفاعل",
+    chartTitle: "المشاهدات والتفاعل حسب يوم النشر",
     chartViews: "المشاهدات",
     chartInteraction: "التفاعل",
-    aiReportTitle: "تقرير الذكاء الاصطناعي اليومي",
-    aiQuestionSuccess: "لماذا نجح المنشور الأخير؟",
-    aiQuestionSuccessDesc: "حقق منشور LinkedIn الأخير عن 'التصميم البسيط و Design Tokens' زيادة تفاعل بنسبة 65%، لأنك قمت بصياغته على هيئة نقاط مرقمة هادفة مع كود برمجي عملي يسهل نسخه.",
-    aiNextRecommendation: "💡 التوصية القادمة",
-    aiNextRecommendationDesc: "الوقت المثالي القادم للنشر لجمهورك هو الخميس في تمام 10:00 صباحاً. ننصحك بالحديث عن 'Next.js 16 وتكنيك الـ Route caching'.",
-    aiUpdatedTime: "تم التحديث منذ ساعة",
+    chartEmpty: "لا توجد بيانات بعد. اربط قناة أو حلّلها لتظهر المؤشرات.",
+    aiReportTitle: "ملخص الذكاء الاصطناعي",
+    aiEmptyTitle: "لا يوجد ملخص بعد",
+    aiEmptyBody:
+      "يُبنى الملخص من بيانات القناة المحسوبة، ويظهر بعد إضافة طبقة الـ AI في المرحلة الخامسة.",
+    aiUpdatedTime: "آخر تحديث: —",
+    recentContentTitle: "سجل وأداء المحتوى الأخير",
+    filterAll: "الكل",
+    loadingContent: "جاري تحميل البيانات...",
+    noPostsYet: "لا توجد فيديوهات مسجلة لهذه الفئة حتى الآن.",
+    tablePost: "المنشور",
+    tablePlatform: "المنصة",
+    tableViews: "المشاهدات",
+    tableLikes: "الإعجابات",
+    tableEngagement: "التفاعل",
+    tableSentiment: "المشاعر",
+    sentimentPositive: "إيجابي",
+    sentimentOther: "غير إيجابي",
 
-    integrationsTitle: "إدارة ربط القنوات والأتمتة",
-    integrationsSubtitle: "اربط حسابات التواصل الخاصة بك، وقم بتفعيل أتمتة الـ Workflows عبر n8n للتحكم السلس.",
-    socialIntegrations: "ربط قنوات التواصل الاجتماعي",
-    n8nGate: "بوابة أتمتة الـ Workflows (n8n)",
-    n8nRecommend: "اربط لوحة التحكم بـ n8n لإطلاق المنشورات تلقائياً عبر جدول النشر، أو إرسال تقارير الأداء المجمعة لبريدك تلقائياً عند طلبها من المساعد الصوتي.",
+    analyticsTitle: "تحليلات القناة",
+    analyticsSubtitle: "التحليلات تُعرض فقط عندما توجد بيانات محسوبة من قناتك.",
+    analyticsEmptyTitle: "لا توجد تحليلات بعد",
+    analyticsEmptyBody:
+      "تحتاج هذه الصفحة إلى قناة YouTube مرتبطة أو تم تحليلها. تُضاف بيانات YouTube العامة في المرحلة الثالثة، والتحليلات الخاصة بعد ربط الحساب في المرحلة السادسة.",
+    insightTitle: "قراءة الأداء",
+    insightStrength: "نقاط القوة",
+    insightWeakness: "نقاط الضعف",
+    insightNext: "ما الذي يُنشر تاليًا",
+    insightHashtags: "هاشتاجات مقترحة",
+    insightBestTime: "أفضل وقت للنشر",
+
+    integrationsTitle: "ربط القنوات",
+    integrationsSubtitle: "المنصات المتاحة الآن: YouTube فقط. الباقي يظهر «قريبًا» بدون أي أرقام.",
+    socialIntegrations: "قنوات التواصل",
+    statusConnected: "متصل",
+    statusNotConnected: "غير متصل",
+    statusComingSoon: "قريبًا",
+    reasonYoutube:
+      "تحليل القناة العامة يأتي في المرحلة الثالثة، وربط الحساب الرسمي (OAuth) في المرحلة السادسة. لا يوجد زر ربط وهمي.",
+    reasonComingSoon: "غير مدعومة في الإصدار الأول.",
+    n8nGate: "أتمتة الـ Workflows (n8n)",
+    n8nScenario: "السيناريو المقترح:",
+    n8nRecommend: "اربط لوحة التحكم بـ n8n لإطلاق المنشورات أو إرسال تقارير الأداء تلقائيًا.",
     n8nWebhookUrl: "عنوان ويب هوك n8n:",
-    n8nConnected: "تم تفعيل الاتصال مع n8n بنجاح",
-    n8nConnectBtn: "تفعيل رابط الأتمتة",
+    n8nSaveBtn: "حفظ العنوان في هذا المتصفح",
+    n8nSavedLocally: "محفوظ في هذا المتصفح فقط",
     n8nHowTo: "كيف أبدأ مع n8n؟",
-    n8nStep1: "1. افتح لوحة التحكم الخاصة بك في n8n محلياً أو سحابياً.",
-    n8nStep2: "2. أنشئ Workflow جديد واستعن بـ Webhook trigger.",
-    n8nStep3: "3. الصق عنوان الـ Production Webhook الممنوح لك في الخانة أعلاه.",
-    n8nStep4: "4. أضف عقدة (Node) لـ LinkedIn أو Gmail لإتمام دورة النشر التلقائي.",
-    connectBtn: "ربط القناة",
-    disconnectBtn: "إلغاء الربط",
-    activeBadge: "نشط",
-    connectModalTitle: "ربط حساب {platform} حقيقياً",
-    connectModalKeyLabel: "أدخل مفتاح الاتصال أو الـ API Token لتوصيل الحساب بشكل آمن:",
-    connectModalSave: "توصيل الحساب وتفعيل المزامنة",
-    connectModalCancel: "إلغاء",
+    n8nStep1: "1. افتح لوحة التحكم في n8n.",
+    n8nStep2: "2. أنشئ Workflow جديد بـ Webhook trigger.",
+    n8nStep3: "3. الصق عنوان الـ Production Webhook أعلاه.",
+    n8nStep4: "4. أضف عقدة النشر (LinkedIn أو Gmail).",
 
-    assistantTitle: "المساعد الذكي والدردشة (AI Copilot)",
-    assistantSubtitle: "تحدث صوتياً أو كتابياً مع مساعدك المدعوم بنموذج الاستدلال المتكامل لتحليل تفاعلاتك فوراً.",
-    aiMemoryTitle: "ذاكرة المساعد (AI Memory)",
-    aiMemoryDesc: "يتذكر المساعد هويتك الفنية وأسلوب صياغة منشوراتك ليتوافق معها في كل إجابة:",
-    aiMemoryTone: "نبرة الصوت المعتمدة",
-    aiMemoryAudience: "الجمهور المستهدف",
-    aiMemoryPulse: "تحديث مستمر للتفضيلات",
-    chatTitle: "الدردشة التفاعلية",
-    chatPulseReady: "المساعد جاهز",
-    chatInputPlaceholder: "اسأل المساعد الذكي أي شيء عن بياناتك أو حساباتك...",
-    chatListening: "جاري الاستماع لصوتك...",
-    voiceTooltip: "تحدث صوتياً",
-    quickPrompt1: "📊 حلل أداء حساباتي واقترح نوع المحتوى",
-    quickPrompt2: "✍️ اكتب مسودة منشور LinkedIn احترافي وغداً",
-    quickPrompt3: "💡 اقترح 3 مواضيع منشورات مبتكرة",
-
-    settingsTitle: "إعدادات المنصة المتقدمة",
-    settingsSubtitle: "خصص شخصية مساعد الذكاء الاصطناعي الخاص بك، وأدخل مفاتيح التشغيل للنماذج المختلفة.",
-    settingsProfileTitle: "بروفايل شخصية الـ AI المفضلة",
-    settingsToneLabel: "نبرة الصوت المعتمدة (Tone of Voice):",
-    settingsTonePlaceholder: "مثال: احترافي، ملهم، مهتم بالتفاصيل التقنية الدقيقة...",
-    settingsAudienceLabel: "الجمهور المستهدف (Target Audience):",
-    settingsAudiencePlaceholder: "مثال: مهندسو البرمجيات، رواد الأعمال في مجال الـ SaaS...",
-    settingsSaveProfile: "حفظ الشخصية والتفضيلات",
-    settingsProfileSuccess: "تم حفظ تفضيلات الـ AI بنجاح",
-    settingsKeysTitle: "مفاتيح تشغيل الذكاء الاصطناعي (API Keys)",
-    settingsSaveKeys: "حفظ مفاتيح الاتصال آمنياً",
-    settingsKeysSuccess: "تم تحديث مفاتيح الـ API بنجاح",
-
-    tasksTitle: "إدارة المهام والأجندة الذكية",
-    tasksSubtitle: "نظم مهامك اليومية والأسبوعية والشهرية المتعلقة بنشر وتطوير محتواك بذكاء.",
+    tasksTitle: "إدارة المهام",
+    tasksSubtitle: "نظّم مهام النشر والتطوير اليومية والأسبوعية والشهرية.",
     tasksProgressTitle: "معدل إنجاز المهام",
-    tasksProgressDesc: "إنجاز مهامك المقررة يضمن بقاء قنواتك حية وقوية التفاعل.",
+    tasksProgressDesc: "إنجاز مهامك يبقي قناتك حية.",
     tasksFrequencyLabel: "تكرار المهمة",
     tasksTitleLabel: "عنوان المهمة",
     tasksDescLabel: "تفاصيل المهمة",
-    addTaskBtn: "إضافة مهمة جديدة",
-    dailyTab: "المهام اليومية",
-    weeklyTab: "المهام الأسبوعية",
-    monthlyTab: "المهام الشهرية",
-    noTasks: "لا توجد مهام مسجلة في هذا التبويب حتى الآن. أضف مهمتك الأولى!",
-    taskCompleted: "مكتملة",
-    taskPending: "قيد الانتظار"
+    addTaskBtn: "إضافة مهمة",
+    dailyTab: "يومية",
+    weeklyTab: "أسبوعية",
+    monthlyTab: "شهرية",
+    noTasks: "لا توجد مهام في هذا التبويب حتى الآن.",
   },
   en: {
     brandName: "Mahmoud Khalaf-Allah AI",
-    brandSlogan: "Next Generation Intelligent SaaS Dashboard",
-    tagline: "Next-Gen Intelligent SaaS Dashboard Platform",
-    homeTitle1: "Content Management Platform",
-    homeTitle2: "Powered by Artificial Intelligence",
-    homeSubtitle: "Connect your social channels, analyze your metrics with high interactive fidelity, and compose your next posts using the n8n-powered assistant memory core.",
-    enterDashboard: "Enter Dashboard & Analytics",
-    featuresTitle: "Advanced Platform Features",
-    footerRights: "© 2026 Mahmoud Khalaf-Allah AI Co. All rights reserved. Crafted with luxury & distinction.",
-    
+    brandSlogan: "AI content dashboard for YouTube creators",
+    homeTitle1: "A content dashboard",
+    homeTitle2: "built on your own numbers",
+    homeSubtitle:
+      "Analyze your channel, see what works and why, and get video ideas grounded in your real channel data.",
+    enterDashboard: "Enter the dashboard",
+    footerRights: "© 2026 Mahmoud Khalaf-Allah AI. All rights reserved.",
+
     navHome: "Overview",
     navAnalytics: "Analytics",
     navStudio: "Content Studio",
-    navAssistant: "AI Chat & Assistant",
-    navIntegrations: "Integrations & n8n",
+    navAssistant: "Assistant",
+    navIntegrations: "Integrations",
     navSettings: "Settings",
-    navTasks: "Plans & Tasks",
-    navCareer: "Career Architect AI",
-    
-    searchPlaceholder: "Instant Search... (CMD + K)",
-    apiConnected: "API Server Connected",
-    mockMode: "Standalone Sandbox Mode",
-    recentNotifications: "Recent Notifications",
-    notificationChat: "🤖 AI Assistant drafted a new LinkedIn post for you!",
-    notificationEngagement: "📈 Your recent post achieved 45% higher engagement!",
-    notificationYoutube: "🔗 YouTube Channel connected successfully.",
-    timeAgo5m: "5 minutes ago",
-    timeAgo2h: "2 hours ago",
-    timeAgo1d: "1 day ago",
-    userTitle: "Mahmoud Khalaf-Allah",
-    userRole: "SaaS Founder",
+    navTasks: "Tasks",
 
-    overviewTitle: "Performance Overview",
-    overviewSubtitle: "Welcome back! Here is a smart summary of your channel and content metrics this week.",
-    refreshBtn: "Refresh Data",
-    chartTitle: "Views & Interaction Trends",
+    searchPlaceholder: "Instant search...",
+    apiConnected: "API server connected",
+    apiOffline: "API unavailable",
+    recentNotifications: "Recent notifications",
+    noNotifications: "No notifications yet.",
+    userTitle: "Mahmoud Khalaf-Allah",
+    userRole: "Creator",
+
+    errorTitle: "Could not load the data",
+    errorRetry: "Try again",
+    comingSoon: "Coming soon",
+    comingSoonReason: "This platform is not supported in the first release.",
+    demoBadge: "Demo data",
+
+    kpiTotalViews: "Total views",
+    kpiEngagement: "Engagement rate",
+    kpiCommentsShares: "Comments & shares",
+    kpiPositiveShare: "Positive sentiment",
+    kpiSampleSize: "n =",
+    kpiNoSample: "no data",
+
+    overviewTitle: "Performance overview",
+    overviewSubtitle: "Every metric is computed from your stored channel data, not estimated.",
+    refreshBtn: "Refresh data",
+    chartTitle: "Views and interaction by publish day",
     chartViews: "Views",
     chartInteraction: "Interaction",
-    aiReportTitle: "Daily AI Copilot Briefing",
-    aiQuestionSuccess: "Why did your last post succeed?",
-    aiQuestionSuccessDesc: "Your recent LinkedIn post about 'Minimal Design & Design Tokens' reached a 65% engagement boost, because you structured it as a clear bulleted list with copy-ready code blocks.",
-    aiNextRecommendation: "💡 Next Recommendation",
-    aiNextRecommendationDesc: "The ideal posting time for your audience is Thursday at 10:00 AM. We suggest discussing 'Next.js 16 Route Caching techniques'.",
-    aiUpdatedTime: "Updated 1 hour ago",
+    chartEmpty: "No data yet. Connect or analyze a channel to see metrics.",
+    aiReportTitle: "AI summary",
+    aiEmptyTitle: "No summary yet",
+    aiEmptyBody:
+      "The summary is built from computed channel facts and appears once the AI layer ships in Phase 5.",
+    aiUpdatedTime: "Last updated: —",
+    recentContentTitle: "Recent content and performance",
+    filterAll: "All",
+    loadingContent: "Loading data...",
+    noPostsYet: "No videos recorded in this category yet.",
+    tablePost: "Post",
+    tablePlatform: "Platform",
+    tableViews: "Views",
+    tableLikes: "Likes",
+    tableEngagement: "Engagement",
+    tableSentiment: "Sentiment",
+    sentimentPositive: "Positive",
+    sentimentOther: "Not positive",
 
-    integrationsTitle: "Integrations & Automation Gateway",
-    integrationsSubtitle: "Connect your social accounts and activate n8n automated workflows for seamless content control.",
-    socialIntegrations: "Connected Social Channels",
-    n8nGate: "n8n Workflow Automation Portal",
-    n8nRecommend: "Connect your dashboard with n8n to automatically launch scheduled posts or email consolidated performance reports upon voice command.",
-    n8nWebhookUrl: "n8n Webhook URL:",
-    n8nConnected: "Connection to n8n activated successfully",
-    n8nConnectBtn: "Activate Automation Link",
+    analyticsTitle: "Channel analytics",
+    analyticsSubtitle: "Analytics appear only when computed data exists for your channel.",
+    analyticsEmptyTitle: "No analytics yet",
+    analyticsEmptyBody:
+      "This page needs a YouTube channel that has been linked or analyzed. Public YouTube data arrives in Phase 3; private analytics arrive after account linking in Phase 6.",
+    insightTitle: "Performance read",
+    insightStrength: "What worked",
+    insightWeakness: "What did not",
+    insightNext: "What to publish next",
+    insightHashtags: "Suggested hashtags",
+    insightBestTime: "Best posting time",
+
+    integrationsTitle: "Channel connections",
+    integrationsSubtitle:
+      "YouTube is the only platform in the first release. The rest show a disabled 'coming soon' state with no numbers.",
+    socialIntegrations: "Social channels",
+    statusConnected: "Connected",
+    statusNotConnected: "Not connected",
+    statusComingSoon: "Coming soon",
+    reasonYoutube:
+      "Public channel analysis arrives in Phase 3 and account linking (OAuth) in Phase 6. There is no working connect button yet.",
+    reasonComingSoon: "Not supported in the first release.",
+    n8nGate: "Workflow automation (n8n)",
+    n8nScenario: "Recommended scenario:",
+    n8nRecommend:
+      "Connect the dashboard to n8n to publish on schedule or email performance reports.",
+    n8nWebhookUrl: "n8n webhook URL:",
+    n8nSaveBtn: "Save URL in this browser",
+    n8nSavedLocally: "Saved in this browser only",
     n8nHowTo: "How do I start with n8n?",
-    n8nStep1: "1. Open your n8n workspace locally or in the cloud.",
-    n8nStep2: "2. Create a new Workflow with a Webhook trigger node.",
-    n8nStep3: "3. Paste the Production Webhook URL into the input field above.",
-    n8nStep4: "4. Add a LinkedIn or Gmail node to complete the publishing workflow.",
-    connectBtn: "Connect Channel",
-    disconnectBtn: "Disconnect",
-    activeBadge: "Active",
-    connectModalTitle: "Connect {platform} Account",
-    connectModalKeyLabel: "Enter your secure API Token or Access Credentials to link the account:",
-    connectModalSave: "Link Account & Sync Metrics",
-    connectModalCancel: "Cancel",
+    n8nStep1: "1. Open your n8n workspace.",
+    n8nStep2: "2. Create a workflow with a Webhook trigger.",
+    n8nStep3: "3. Paste the production webhook URL above.",
+    n8nStep4: "4. Add a publishing node (LinkedIn or Gmail).",
 
-    assistantTitle: "AI Chat & Voice Copilot",
-    assistantSubtitle: "Talk to or chat with your advanced reasoning assistant to get instant performance analysis.",
-    aiMemoryTitle: "AI Memory Center",
-    aiMemoryDesc: "The assistant remembers your professional brand style and target audience to align all future drafts:",
-    aiMemoryTone: "Assigned Tone of Voice",
-    aiMemoryAudience: "Target Audience",
-    aiMemoryPulse: "Real-time style optimization",
-    chatTitle: "Interactive Chat Workspace",
-    chatPulseReady: "Assistant Ready",
-    chatInputPlaceholder: "Ask the AI Assistant anything about your metrics or accounts...",
-    chatListening: "Listening to your voice...",
-    voiceTooltip: "Voice Input",
-    quickPrompt1: "📊 Analyze my metrics and suggest best content type",
-    quickPrompt2: "✍️ Write a professional LinkedIn draft about clean code",
-    quickPrompt3: "💡 Recommend 3 new creative content topics",
-
-    settingsTitle: "Advanced Platform Settings",
-    settingsSubtitle: "Customize your AI Assistant's profile persona and save secure API keys for model runtimes.",
-    settingsProfileTitle: "AI Brand Persona Profile",
-    settingsToneLabel: "Tone of Voice Profile:",
-    settingsTonePlaceholder: "Example: Professional, inspiring, technical, down-to-earth...",
-    settingsAudienceLabel: "Target Audience Profile:",
-    settingsAudiencePlaceholder: "Example: Software engineers, SaaS founders, UX designers...",
-    settingsSaveProfile: "Save Persona Profile",
-    settingsProfileSuccess: "AI brand persona updated successfully",
-    settingsKeysTitle: "AI Engine Runtime keys (API Keys)",
-    settingsSaveKeys: "Securely Store Connection Keys",
-    settingsKeysSuccess: "API credentials stored securely",
-
-    tasksTitle: "Intelligent Task Planner",
-    tasksSubtitle: "Organize your daily, weekly, and monthly content publishing and development schedule.",
-    tasksProgressTitle: "Tasks Completion Rate",
-    tasksProgressDesc: "Completing your planned goals ensures your content channels remain active and highly engaging.",
-    tasksFrequencyLabel: "Task Frequency",
-    tasksTitleLabel: "Task Title",
-    tasksDescLabel: "Description & Notes",
-    addTaskBtn: "Add New Task",
-    dailyTab: "Daily Tasks",
-    weeklyTab: "Weekly Tasks",
-    monthlyTab: "Monthly Tasks",
-    noTasks: "No tasks registered in this category yet. Add your first task!",
-    taskCompleted: "Completed",
-    taskPending: "Pending"
-  }
+    tasksTitle: "Task planner",
+    tasksSubtitle: "Organize your daily, weekly and monthly publishing tasks.",
+    tasksProgressTitle: "Completion rate",
+    tasksProgressDesc: "Finishing your planned tasks keeps the channel alive.",
+    tasksFrequencyLabel: "Frequency",
+    tasksTitleLabel: "Task title",
+    tasksDescLabel: "Details",
+    addTaskBtn: "Add task",
+    dailyTab: "Daily",
+    weeklyTab: "Weekly",
+    monthlyTab: "Monthly",
+    noTasks: "No tasks in this tab yet.",
+  },
 };

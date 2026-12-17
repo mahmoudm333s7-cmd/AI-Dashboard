@@ -1,19 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { 
   MessageSquare, 
   Send, 
   Mic, 
   MicOff, 
-  Sparkles, 
   Brain, 
-  Volume2, 
-  RefreshCw,
-  Zap,
-  TrendingUp,
-  Share2
+  Zap
 } from "lucide-react";
 import { apiRequest, AIMemory } from "@/lib/api";
 
@@ -39,7 +34,7 @@ export default function AIAssistantPage() {
 
   const fetchMemories = async () => {
     try {
-      const data = await apiRequest("/ai/memory");
+      const data = await apiRequest<AIMemory[]>("/ai/memory");
       setMemories(data);
     } catch (e) {
       console.error(e);
@@ -65,7 +60,7 @@ export default function AIAssistantPage() {
 
     try {
       const chatHistory = messages.map(m => ({ role: m.role, content: m.content }));
-      const res = await apiRequest("/ai/chat", {
+      const res = await apiRequest<{ reply: string }>("/ai/chat", {
         method: "POST",
         body: JSON.stringify({
           query,

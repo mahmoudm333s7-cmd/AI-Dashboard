@@ -69,6 +69,12 @@ body {
   transform: translateY(-2px);
 }
 
+/* Base button styles used by components/ui/Button.tsx (spacing comes from Tailwind). */
+.btn {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 .glow-border-active {
   border-color: var(--primary);
   box-shadow: 0 0 20px var(--primary-glow);
