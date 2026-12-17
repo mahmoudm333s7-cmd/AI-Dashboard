@@ -1,5 +1,3 @@
-from unittest.mock import AsyncMock, patch
-
 import pytest
 from fastapi import HTTPException
 
@@ -8,6 +6,8 @@ from app.services.youtube_service import normalize_channel, normalize_video, val
 
 def test_validate_channel_handle_and_id():
     assert validate_channel_identifier("@GoogleDevelopers") == ("forHandle", "GoogleDevelopers")
+    assert validate_channel_identifier("https://www.youtube.com/@GoogleDevelopers") == ("forHandle", "GoogleDevelopers")
+    assert validate_channel_identifier("https://www.youtube.com/channel/UCK8sQmJBp8GCxrOtXWBpyEA") == ("id", "UCK8sQmJBp8GCxrOtXWBpyEA")
     assert validate_channel_identifier("UCK8sQmJBp8GCxrOtXWBpyEA") == ("id", "UCK8sQmJBp8GCxrOtXWBpyEA")
 
 
