@@ -15,7 +15,6 @@ import {
 import { Linkedin, Youtube, Instagram, Facebook } from "@/components/BrandIcons";
 import {
   ApiError,
-  getAuthToken,
   listYouTubeOAuthConnections,
   startYouTubeOAuth,
   disconnectYouTubeOAuth,
@@ -84,7 +83,6 @@ export default function IntegrationsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!getAuthToken()) return;
     listYouTubeOAuthConnections()
       .then((items) => {
         if (!cancelled) setYoutubeConnections(items);
@@ -100,16 +98,16 @@ export default function IntegrationsPage() {
   }, [t.errorTitle]);
 
   const connectYoutube = async () => {
-    if (!getAuthToken()) {
-      window.location.assign(`/login?next=${encodeURIComponent("/integrations")}`);
-      return;
-    }
     setConnectingYoutube(true);
     setError(null);
     try {
       const result = await startYouTubeOAuth();
       window.location.assign(result.authorization_url);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        window.location.assign(`/login?next=${encodeURIComponent("/integrations")}`);
+        return;
+      }
       setError(err instanceof ApiError ? err.message : t.errorTitle);
       setConnectingYoutube(false);
     }
