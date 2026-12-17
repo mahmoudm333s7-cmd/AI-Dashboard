@@ -20,7 +20,7 @@ Run one Celery Beat process and one or more Celery workers as separate services 
 - Use PostgreSQL with TLS and a least-privilege database user.
 - Use a private Redis instance with authentication/TLS and network isolation.
 - Set `RATE_LIMIT_ENABLED=true` and `RATE_LIMIT_FAIL_CLOSED=true` in production. The middleware keys client IP from the ASGI connection; configure trusted proxy handling at ingress and do not blindly trust user-supplied forwarded headers.
-- Set exact HTTPS frontend origins in `BACKEND_CORS_ORIGINS`; never use wildcard origins with credentials.
+- Set exact HTTPS frontend origins in `BACKEND_CORS_ORIGINS`; never use wildcard origins with credentials.\n- Browser sessions use HttpOnly access cookies plus a double-submit CSRF cookie/header. Set `COOKIE_SECURE=true` in production. Use `COOKIE_SAMESITE=none` only when frontend and API are genuinely cross-site; this automatically requires Secure cookies. Prefer same-site subdomains with `lax` where possible.
 - Set a strong random `SECRET_KEY` and a separate Fernet `OAUTH_TOKEN_ENCRYPTION_KEY`. Store secrets in the deployment secret manager, not source control.
 - Use HTTPS end-to-end, restrict ingress, rotate secrets with a planned token re-encryption strategy, and enable database backups/restore drills.
 - Configure Google OAuth consent screen, verified redirect URI, and only read-only scopes. Test with a controlled channel before enabling scheduled jobs.
@@ -28,4 +28,4 @@ Run one Celery Beat process and one or more Celery workers as separate services 
 
 ## Release gate
 
-This branch adds a bootstrap migration and Redis-backed rate limiting, but a dedicated HttpOnly-cookie/CSRF session migration, comprehensive audit/retention controls, dependency vulnerability remediation, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
+This branch adds HttpOnly-cookie/CSRF browser sessions, a bootstrap migration, and Redis-backed rate limiting. Comprehensive audit/retention controls, dependency vulnerability remediation, schema-drift review, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
