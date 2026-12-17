@@ -244,9 +244,12 @@ def test_browser_login_uses_httponly_cookie_and_csrf(client):
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Cookie Test"},
     )
+    csrf_response = client.get("/api/v1/auth/csrf")
+    csrf = csrf_response.json()["csrf_token"]
     response = client.post(
         "/api/v1/auth/login",
         data={"username": email, "password": password},
+        headers={"Origin": "http://localhost:3000", "X-CSRF-Token": csrf},
     )
     assert response.status_code == 200
     assert response.json()["authenticated"] is True
