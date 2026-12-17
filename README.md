@@ -1,133 +1,93 @@
 # AI Dashboard — YouTube content coach
 
-A dashboard for YouTube creators: analyze a channel, see what works and why, and get video
-ideas grounded in the channel's own numbers. Arabic and English, RTL first.
+A bilingual (Arabic/English), RTL-first dashboard for creators. The current integration work focuses on read-only public YouTube channel and video data.
 
-This repository is mid-rewrite. **Phase 1 (cleanup) is done**; the product itself is built in
-Phases 3–6 of the plan.
-
-## Status
+## Project status
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Repo audit | done |
-| 1 | Cleanup: build, CI, no fake data, explicit demo mode | **done** (this branch) |
-| 2 | Security baseline, CORS, provider error handling, CI hardening | in progress |
-| 3 | YouTube public data (Data API v3) | not started |
-| 4 | Main screen: timeline, KPIs, states | not started |
-| 5 | AI layer: insights, ideas, chat | not started |
-| 6 | OAuth + private analytics (optional for v1) | not started |
-| 7 | Hardening and launch | not started |
+| 0–1 | Repo audit, cleanup, explicit demo mode and CI | Done |
+| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; awaiting review |
+| 3 | YouTube Data API v3 public channel/video integration | Implementation in review |
+| 4 | Main dashboard timeline, KPIs and responsive states | Planned |
+| 5 | AI insights, ideas and chat grounded in imported data | Planned |
+| 6 | OAuth and private YouTube Analytics (optional) | Planned |
+| 7 | Production hardening and launch | Planned |
 
-## What is real today
+## What Phase 3 currently provides
 
-- **Real:** authentication in the backend, the Gemini-backed content generation and chat endpoints (when configured),
-  the Arabic/English switch, the task planner (browser storage), and every metric on the
-  overview screen — all computed in `frontend/src/lib/metrics.ts` from stored records.
-- **Explicitly demo:** `/api/demo/*` serves synthetic, `DEMO —` prefixed data and only when
-  `DEMO_MODE=true`. A permanent banner is shown while it is on.
-- **Not built yet:** connecting a platform. YouTube analysis arrives in Phase 3, OAuth in
-  Phase 6. Non-YouTube platforms are disabled "coming soon" entries with no numbers.
+- Public channel lookup by YouTube handle or channel ID.
+- Channel title, description, thumbnail, country and public counters.
+- Recent uploads through the channel's uploads playlist.
+- Public video views, likes and comments where YouTube makes them available.
+- Server-side API key only, strict input validation, bounded video page size, request timeouts and safe upstream error mapping.
+- Short in-process cache to reduce repeated API quota consumption.
+- A new dashboard page at `/youtube` with loading, error and empty states.
 
-There is no silent mock fallback anywhere: if the backend is unreachable the UI shows a real
-error and empty states, never invented data.
+No OAuth is requested. Public Data API counters are not YouTube Studio analytics: the app does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero. No paid AI call is triggered by importing a channel.
 
-## Quick start (under 10 minutes)
+## Configure YouTube API
+
+1. Create/select a project in Google Cloud Console.
+2. Enable **YouTube Data API v3**.
+3. Create an API key and restrict it to YouTube Data API v3.
+4. Copy `.env.example` to `backend/.env` and set:
+   `YOUTUBE_API_KEY=your_key`
+5. Keep the key in the backend environment only. Never add it to a `NEXT_PUBLIC_*` variable or commit it.
+6. Restart the backend.
+
+If the key is absent, the endpoint returns HTTP 503 with a configuration message. CI does not need a live key.
+
+## API
+
+- `GET /api/v1/youtube/channel?handle=@GoogleDevelopers`
+- `GET /api/v1/youtube/channel?handle=UCK8sQmJBp8GCxrOtXWBpyEA`
+- `GET /api/v1/youtube/videos?channel_id=UCK8sQmJBp8GCxrOtXWBpyEA&limit=10`
+
+The video limit is constrained to 1–50. The service uses `channels.list`, `playlistItems.list`, and `videos.list`; it deliberately avoids `search.list` for channel upload retrieval.
+
+## Local development
 
 Requirements: Node.js 22+, Python 3.12+.
 
-### 1. Backend
+### Backend
 
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
-cp ../.env.example .env            # then set SECRET_KEY (see the comment inside)
+cp ../.env.example .env            # set SECRET_KEY and optionally YOUTUBE_API_KEY
 uvicorn app.main:app --reload      # http://localhost:8000/docs
 ```
 
-### 2. Frontend
+### Frontend
 
 ```bash
 cd frontend
 npm ci
-cp .env.example .env.local         # defaults are fine for local work
+cp .env.example .env.local
 npm run dev                        # http://localhost:3000
 ```
 
-Open http://localhost:3000/dashboard.
+Open `http://localhost:3000/youtube` to explore a public channel.
 
-### 3. Optional: demo mode
+## Data freshness and quota
 
-To see the screen filled with clearly labelled synthetic data (no backend needed):
+The service caches responses in process for 10 minutes by default (`YOUTUBE_CACHE_TTL_SECONDS`, clamped to 30–3600 seconds). This is a short operational cache, not a persistent analytics store. Review Google's current quota rules and developer policies before production use.
 
-```bash
-# frontend/.env.local
-DEMO_MODE=true
-```
+## Important remaining gaps
 
-Restart `npm run dev`. Every demo record is prefixed `DEMO —` and the amber banner stays on.
-Set `DEMO_MODE=false` (or delete the line) to return to real data only.
+- The API key must be configured locally or in the deployment environment before live lookups work.
+- The cache is process-local and is cleared on restart; distributed caching is a later hardening task.
+- No historical backfill, scheduled refresh, OAuth, or private YouTube Analytics access is included.
+- The frontend still needs a production responsive/accessibility pass and a full user authentication flow.
+- Imported public data is not yet persisted as a historical time series, so trend-over-time charts are not available.
 
-## Scripts (frontend)
+## Official references
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Next.js dev server |
-| `npm run build` | production build (also type checks) |
-| `npm start` | serve the production build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | ESLint (Next.js config + Prettier) |
-| `npm test` | unit tests (Vitest) |
-| `npm run format` | Prettier write |
-
-CI (`.github/workflows/ci.yml`) runs install, typecheck, lint, test and build for the frontend,
-a compile + import check for the backend, and a gitleaks secret scan on every push and PR.
-
-## Environment variables
-
-`frontend/.env.local` (see `frontend/.env.example`):
-
-| Name | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | FastAPI base URL, default `http://localhost:8000/api/v1` |
-| `DEMO_MODE` | `true` serves `/api/demo/*`; anything else disables it |
-
-`backend/.env` (see `.env.example`): `SECRET_KEY`, `DATABASE_URL`, `REDIS_URL`, AI provider
-keys, `YOUTUBE_API_KEY` (Phase 3), `BACKEND_CORS_ORIGINS`.
-
-## Repository layout
-
-```
-frontend/            Next.js 16 app (App Router, Tailwind v4)
-  src/app/           routes: landing, dashboard, analytics, content, assistant, tasks, settings
-  src/app/api/demo/  explicit demo endpoints
-  src/lib/metrics.ts pure metric functions + unit tests
-  src/lib/data.ts    the only place that chooses between live API and demo path
-backend/             FastAPI + SQLAlchemy (auth, AI, social read-only)
-docs/                phase notes and decisions
-```
-
-## Known gaps (deliberately left for later phases)
-
-- No sign-in screen in the UI yet; the backend auth endpoints work, the frontend does not use them.
-- `settings` saves AI provider keys in `localStorage`. That is a browser-side convenience, not
-  secure storage: move it behind the backend before real users.
-- The mobile table scrolls horizontally; the responsive pass is Phase 4.
-- Career Architect moved to the `archive/career-architect` branch (it duplicates CareerOS).
-
-## Decisions still open
-
-1. Product name (plan appendix B) and domain.
-2. Repository license: private, MIT, AGPL or source-available.
-3. Hosting target for Phase 2 (Vercel Hobby is non-commercial only).
-4. Monthly Gemini budget and alert threshold.
-
----
-
-### بالعربي باختصار
-
-المشروع في مرحلة التنضيف الأولى: البناء يعمل وCI أخضر، ولا توجد أي شاشة تعرض أرقامًا وهمية.
-بيانات العرض التجريبي موجودة فقط عند تفعيل `DEMO_MODE=true` وتظهر معها لافتة واضحة.
-خطوات التشغيل أعلاه تستغرق أقل من عشر دقائق: شغّل الباك اند بـ `uvicorn` والواجهة بـ `npm run dev`.
+- [YouTube Data API overview](https://developers.google.com/youtube/data/getting-started)
+- [Quota calculator](https://developers.google.com/youtube/data/determine_quota_cost)
+- [Retrieve channel uploads](https://developers.google.com/youtube/data/guides/implementation/videos)
+- [channels.list](https://developers.google.com/youtube/v3/docs/channels/list)
+- [videos.list](https://developers.google.com/youtube/v3/docs/videos/list)
