@@ -211,7 +211,7 @@ class YouTubeAIInsight(Base):
 class SecurityAuditEvent(Base):
     __tablename__ = "security_audit_events"
 
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     event_type = Column(String(64), nullable=False, index=True)
     ip_address = Column(String(45), nullable=True)
