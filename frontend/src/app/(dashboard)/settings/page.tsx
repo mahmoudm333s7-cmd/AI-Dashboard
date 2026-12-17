@@ -8,11 +8,10 @@ import {
   Key, 
   Check, 
   Save,
-  HelpCircle,
   Eye,
   EyeOff
 } from "lucide-react";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, type AIMemory } from "@/lib/api";
 
 export default function SettingsPage() {
   const [tone, setTone] = useState("professional, inspirational, technical");
@@ -33,10 +32,10 @@ export default function SettingsPage() {
   useEffect(() => {
     const loadMemoriesAndKeys = async () => {
       try {
-        const mems = await apiRequest("/ai/memory");
-        if (mems && Array.isArray(mems)) {
-          const toneMem = mems.find((m: any) => m.key === "tone");
-          const audienceMem = mems.find((m: any) => m.key === "audience");
+        const mems = await apiRequest<AIMemory[]>("/ai/memory");
+        if (Array.isArray(mems)) {
+          const toneMem = mems.find((m) => m.key === "tone");
+          const audienceMem = mems.find((m) => m.key === "audience");
           if (toneMem) setTone(toneMem.value);
           if (audienceMem) setAudience(audienceMem.value);
         }

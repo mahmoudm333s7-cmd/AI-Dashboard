@@ -4,18 +4,17 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  LayoutDashboard, 
-  BarChart3, 
-  PenTool, 
-  MessageSquare, 
-  Settings, 
-  Share2, 
-  ChevronLeft, 
+import {
+  LayoutDashboard,
+  BarChart3,
+  PenTool,
+  MessageSquare,
+  Settings,
+  Share2,
+  ChevronLeft,
   ChevronRight,
   Zap,
   CheckSquare,
-  Briefcase
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -41,7 +40,6 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
     { name: t.navAnalytics, path: "/analytics", icon: BarChart3 },
     { name: t.navStudio, path: "/content", icon: PenTool },
     { name: t.navAssistant, path: "/assistant", icon: MessageSquare },
-    { name: t.navCareer, path: "/career", icon: Briefcase },
     { name: t.navIntegrations, path: "/integrations", icon: Share2 },
     { name: t.navTasks, path: "/tasks", icon: CheckSquare },
     { name: t.navSettings, path: "/settings", icon: Settings },
@@ -64,12 +62,12 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
               initial={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: dir === "rtl" ? 10 : -10 }}
-              className="flex items-center gap-2 font-bold text-sm text-white"
+              className="flex min-w-0 items-center gap-2 font-bold text-sm text-white"
             >
               <div className="p-1.5 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary shrink-0">
                 <Zap className="w-4 h-4 pulse-glowing-indicator" />
               </div>
-              <span className="tracking-wide bg-gradient-to-l from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent font-extrabold truncate">
+              <span className="min-w-0 truncate tracking-wide bg-gradient-to-l from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent font-extrabold">
                 {t.brandName}
               </span>
             </motion.div>
@@ -87,11 +85,15 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
 
         {/* Collapse Button */}
         {!isCollapsed && (
-          <button 
-            onClick={toggleCollapse} 
+          <button
+            onClick={toggleCollapse}
             className="p-1 rounded-md hover:bg-zinc-800 border border-transparent hover:border-border text-zinc-400 hover:text-white transition-all"
           >
-            {dir === "rtl" ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {dir === "rtl" ? (
+              <ChevronRight className="w-4 h-4" />
+            ) : (
+              <ChevronLeft className="w-4 h-4" />
+            )}
           </button>
         )}
       </div>
@@ -104,10 +106,10 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
 
           return (
             <Link key={item.path} href={item.path}>
-              <div 
+              <div
                 className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all group ${
-                  isActive 
-                    ? "text-white font-medium" 
+                  isActive
+                    ? "text-white font-medium"
                     : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/50"
                 }`}
               >
@@ -119,11 +121,13 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
-                
-                <Icon className={`w-5 h-5 transition-transform group-hover:scale-105 shrink-0 ${
-                  isActive ? "text-primary" : "text-zinc-400 group-hover:text-zinc-300"
-                }`} />
-                
+
+                <Icon
+                  className={`w-5 h-5 transition-transform group-hover:scale-105 shrink-0 ${
+                    isActive ? "text-primary" : "text-zinc-400 group-hover:text-zinc-300"
+                  }`}
+                />
+
                 <AnimatePresence mode="wait">
                   {!isCollapsed && (
                     <motion.span
@@ -145,11 +149,15 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
       {/* Collapsed Restore Button */}
       {isCollapsed && (
         <div className="p-4 border-t border-border flex justify-center">
-          <button 
+          <button
             onClick={toggleCollapse}
             className="p-1.5 rounded-md hover:bg-zinc-800 border border-border text-zinc-400 hover:text-white transition-all"
           >
-            {dir === "rtl" ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            {dir === "rtl" ? (
+              <ChevronLeft className="w-4 h-4" />
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )}
           </button>
         </div>
       )}

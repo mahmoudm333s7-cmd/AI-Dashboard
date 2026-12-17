@@ -1,0 +1,73 @@
+"""Smoke test for the API surface that survives Phase 1.
+
+Runs against a throwaway SQLite file, so it needs no external services.
+"""
+import os
+import tempfile
+
+import pytest
+
+# Configure the app before importing it.
+_tmpdir = tempfile.mkdtemp()
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmpdir}/test.db"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def auth_headers(client):
+    email = "smoke@example.com"
+    password = "test-password-123"
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password, "full_name": "Smoke Test"},
+    )
+    response = client.post(
+        "/api/v1/auth/login",
+        data={"username": email, "password": password},
+    )
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_health(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "running" in response.json()["message"]
+
+
+def test_metrics_are_empty_for_a_new_user(client, auth_headers):
+    response = client.get("/api/v1/social/metrics", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_connections_are_empty_for_a_new_user(client, auth_headers):
+    response = client.get("/api/v1/social/connections", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_mock_connect_endpoint_is_gone(client, auth_headers):
+    """The fake connect flow (mock-oauth-token + random posts) must not exist."""
+    response = client.post("/api/v1/social/connect/youtube", headers=auth_headers)
+    assert response.status_code in (404, 405)
+
+
+def test_career_endpoints_are_gone(client, auth_headers):
+    response = client.post("/api/v1/career/analyze", headers=auth_headers)
+    assert response.status_code == 404
+
+
+def test_metrics_require_auth(client):
+    assert client.get("/api/v1/social/metrics").status_code == 401
