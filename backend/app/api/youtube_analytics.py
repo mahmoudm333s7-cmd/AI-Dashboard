@@ -191,13 +191,20 @@ async def get_channel_growth(
             "views_values": [],
             "gained_values": [],
             "lost_values": [],
+            "reported_days": 0,
+            "views_days": 0,
+            "subscriber_metric_days": 0,
         })
+        bucket["reported_days"] += 1
         if record.views is not None:
             bucket["views_values"].append(record.views)
+            bucket["views_days"] += 1
         if gained is not None:
             bucket["gained_values"].append(gained)
         if lost is not None:
             bucket["lost_values"].append(lost)
+        if gained is not None and lost is not None:
+            bucket["subscriber_metric_days"] += 1
 
     monthly = []
     for key in sorted(monthly_map):
@@ -206,6 +213,9 @@ async def get_channel_growth(
         lost_total = sum(bucket["lost_values"]) if bucket["lost_values"] else None
         monthly.append({
             "month": key,
+            "reported_days": bucket["reported_days"],
+            "views_days": bucket["views_days"],
+            "subscriber_metric_days": bucket["subscriber_metric_days"],
             "views": sum(bucket["views_values"]) if bucket["views_values"] else None,
             "subscribers_gained": gained_total,
             "subscribers_lost": lost_total,
