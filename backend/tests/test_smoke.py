@@ -180,3 +180,35 @@ def test_youtube_oauth_pkce_pair_is_s256_compatible():
     expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     assert 43 <= len(verifier) <= 128
     assert challenge == expected
+
+
+def test_youtube_oauth_authorization_url_uses_minimal_readonly_scopes_and_pkce(
+    client, auth_headers, monkeypatch
+):
+    from cryptography.fernet import Fernet
+    from urllib.parse import urlparse, parse_qs
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "test-client-id")
+    monkeypatch.setattr(settings, "GOOGLE_OAUTH_CLIENT_SECRET", "test-client-secret")
+    monkeypatch.setattr(
+        settings, "GOOGLE_OAUTH_REDIRECT_URI",
+        "http://localhost:8000/api/v1/oauth/youtube/callback",
+    )
+    monkeypatch.setattr(
+        settings, "OAUTH_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode()
+    )
+
+    response = client.post("/api/v1/oauth/youtube/authorize", headers=auth_headers)
+    assert response.status_code == 200
+    authorization_url = response.json()["authorization_url"]
+    parsed = urlparse(authorization_url)
+    query = parse_qs(parsed.query)
+    assert parsed.hostname == "accounts.google.com"
+    assert query["response_type"] == ["code"]
+    assert query["code_challenge_method"] == ["S256"]
+    assert len(query["state"][0]) >= 20
+    assert set(query["scope"][0].split()) == {
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly",
+    }
