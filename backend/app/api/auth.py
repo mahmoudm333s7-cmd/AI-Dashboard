@@ -37,20 +37,29 @@ def _clear_session_cookies(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE, httponly=False, **common)
 
 
+def _validate_browser_csrf(request: Request) -> None:
+    # Non-browser API clients normally omit Origin and may use bearer tokens.
+    origin = request.headers.get("Origin")
+    if not origin:
+        return
+    if origin not in settings.BACKEND_CORS_ORIGINS:
+        raise HTTPException(status_code=403, detail="Origin is not allowed.")
+    csrf_cookie = request.cookies.get(CSRF_COOKIE, "")
+    csrf_header = request.headers.get("X-CSRF-Token", "")
+    if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+        raise HTTPException(status_code=403, detail="CSRF validation failed.")
+
+
 async def get_current_user(
     request: Request,
     token: str | None = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    # Bearer auth remains supported for non-browser clients. Browser sessions
-    # use an HttpOnly cookie and a double-submit CSRF token on unsafe methods.
+    # Browser sessions use an HttpOnly cookie and a double-submit CSRF token.
     if token is None:
         token = request.cookies.get(ACCESS_COOKIE)
         if token and request.method.upper() not in SAFE_METHODS:
-            csrf_cookie = request.cookies.get(CSRF_COOKIE, "")
-            csrf_header = request.headers.get("X-CSRF-Token", "")
-            if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
-                raise HTTPException(status_code=403, detail="CSRF validation failed.")
+            _validate_browser_csrf(request)
 
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -68,7 +77,8 @@ async def get_current_user(
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(request: Request, user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+    _validate_browser_csrf(request)
     result = await db.execute(select(User).filter(User.email == user_in.email))
     existing_user = result.scalars().first()
     if existing_user:
@@ -86,10 +96,12 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login")
 async def login(
+    request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
+    _validate_browser_csrf(request)
     result = await db.execute(select(User).filter(User.email == form_data.username))
     user = result.scalars().first()
     if not user or not verify_password(form_data.password, user.hashed_password):
@@ -102,10 +114,19 @@ async def login(
 
 
 @router.get("/csrf")
-async def get_csrf_token(request: Request):
+async def get_csrf_token(request: Request, response: Response):
     # CSRF tokens are not authentication credentials. Returning this value
     # allows a separately hosted frontend to set the required request header.
-    return {"csrf_token": request.cookies.get(CSRF_COOKIE)}
+    token = request.cookies.get(CSRF_COOKIE)
+    if not token:
+        token = secrets.token_urlsafe(32)
+        response.set_cookie(
+            CSRF_COOKIE, token,
+            max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            secure=_cookie_secure(), httponly=False,
+            samesite=settings.COOKIE_SAMESITE.lower(), path="/",
+        )
+    return {"csrf_token": token}
 
 
 @router.post("/logout")
