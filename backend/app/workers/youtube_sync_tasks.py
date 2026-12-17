@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import redis
 from celery import shared_task
-from sqlalchemy import select
+from sqlalchemy import select, delete
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
@@ -20,6 +20,7 @@ from app.models.models import (
     YouTubeChannelMetadata,
     YouTubeOAuthConnection,
     YouTubeSyncRun,
+    SecurityAuditEvent,
 )
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
@@ -195,3 +196,26 @@ async def _sync_all_youtube_channels_async(task_id: str | None) -> dict[str, obj
         return {"processed": len(connection_ids), "results": results}
     finally:
         client.close()
+
+
+
+@shared_task(
+    name="app.workers.youtube_sync_tasks.purge_expired_security_audit_events",
+    autoretry_for=(redis.RedisError,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 3},
+)
+def purge_expired_security_audit_events() -> dict[str, int]:
+    """Delete security audit metadata past the configured retention period."""
+    return asyncio.run(_purge_expired_security_audit_events_async())
+
+
+async def _purge_expired_security_audit_events_async() -> dict[str, int]:
+    retention_days = max(30, min(settings.SECURITY_AUDIT_RETENTION_DAYS, 3650))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            delete(SecurityAuditEvent).where(SecurityAuditEvent.created_at < cutoff)
+        )
+        await db.commit()
+        return {"deleted_events": result.rowcount or 0}
