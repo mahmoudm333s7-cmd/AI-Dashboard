@@ -39,8 +39,11 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         if policy is None:
             return await call_next(request)
         limit, window = policy
-        # Never trust arbitrary X-Forwarded-For input. Resolve trusted proxies at ingress.
-        client_ip = request.client.host if request.client else "unknown"
+        # Only honor X-Forwarded-For when the direct peer is an explicitly trusted proxy.
+        peer_ip = request.client.host if request.client else "unknown"
+        trusted_proxies = {item.strip() for item in settings.TRUSTED_PROXY_IPS.split(",") if item.strip()}
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        client_ip = forwarded if peer_ip in trusted_proxies and forwarded else peer_ip
         bucket = int(time.time()) // window
         route_key = (
             "/youtube/analytics/*/sync"
