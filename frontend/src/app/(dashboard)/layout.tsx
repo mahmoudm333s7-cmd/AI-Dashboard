@@ -39,6 +39,8 @@ export default function DashboardLayout({
     };
   }, [router]);
 
+  const { dir } = useLanguage();
+
   if (!accessChecked) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-sm text-zinc-400">
@@ -46,8 +48,6 @@ export default function DashboardLayout({
       </div>
     );
   }
-  const { dir } = useLanguage();
-
   const paddingStyle = dir === "rtl"
     ? (sidebarCollapsed ? "md:pr-[72px] md:pl-0" : "md:pr-[240px] md:pl-0")
     : (sidebarCollapsed ? "md:pl-[72px] md:pr-0" : "md:pl-[240px] md:pr-0");
