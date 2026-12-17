@@ -291,3 +291,39 @@ export function getYouTubeVideoStatistics(
     `/youtube/analytics/${connectionId}/statistics?${query.toString()}`,
   );
 }
+
+
+export interface YouTubeAIInsightRecord {
+  id: number;
+  period_start: string;
+  period_end: string;
+  provider: string;
+  model: string;
+  generated_at: string;
+  source_facts: Record<string, unknown>;
+  insight: AnalyticsInsight;
+  notice?: string;
+}
+
+export function getSavedYouTubeAIInsight(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<YouTubeAIInsightRecord> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<YouTubeAIInsightRecord>(
+    `/youtube/analytics/${connectionId}/insights?${query.toString()}`,
+  );
+}
+
+export function generateYouTubeAIInsight(
+  connectionId: number,
+  startDate: string,
+  endDate: string,
+): Promise<YouTubeAIInsightRecord> {
+  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  return apiRequest<YouTubeAIInsightRecord>(
+    `/youtube/analytics/${connectionId}/insights/generate?${query.toString()}`,
+    { method: "POST" },
+  );
+}
