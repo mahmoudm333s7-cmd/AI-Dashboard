@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # =========================
     SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
 
@@ -86,7 +86,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_secret_key(self):
-        if self.SECRET_KEY.strip().lower() in INSECURE_SECRET_KEYS:
+        if self.SECRET_KEY.strip().lower() in INSECURE_SECRET_KEYS or len(self.SECRET_KEY.encode("utf-8")) < 32:
             raise ValueError(
                 "SECRET_KEY is missing or still a placeholder. Copy .env.example to "
                 "backend/.env and set a random value: "
@@ -101,6 +101,8 @@ class Settings(BaseSettings):
                 raise ValueError("AUTO_CREATE_DB_SCHEMA must be false in production; run Alembic migrations before startup.")
             if not self.RATE_LIMIT_ENABLED:
                 raise ValueError("RATE_LIMIT_ENABLED must be true in production.")
+            if not 1 <= self.ACCESS_TOKEN_EXPIRE_MINUTES <= 1440:
+                raise ValueError("Production access-token lifetime must be between 1 and 1440 minutes.")
             if "*" in self.BACKEND_CORS_ORIGINS:
                 raise ValueError("Wildcard CORS origins are forbidden in production.")
         return self
