@@ -22,12 +22,13 @@ def _cookie_secure() -> bool:
     return settings.COOKIE_SECURE or settings.APP_ENV.lower() == "production" or settings.COOKIE_SAMESITE.lower() == "none"
 
 
-def _set_session_cookies(response: Response, access_token: str) -> None:
+def _set_session_cookies(response: Response, access_token: str) -> str:
     csrf_token = secrets.token_urlsafe(32)
     max_age = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
     common = {"max_age": max_age, "secure": _cookie_secure(), "samesite": settings.COOKIE_SAMESITE.lower(), "path": "/"}
     response.set_cookie(ACCESS_COOKIE, access_token, httponly=True, **common)
     response.set_cookie(CSRF_COOKIE, csrf_token, httponly=False, **common)
+    return csrf_token
 
 
 def _clear_session_cookies(response: Response) -> None:
@@ -95,8 +96,16 @@ async def login(
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     if not getattr(user, "is_active", True):
         raise HTTPException(status_code=401, detail="Inactive user")
-    _set_session_cookies(response, create_access_token(subject=user.id))
-    return {"authenticated": True, "token_type": "cookie"}
+    csrf_token = _set_session_cookies(response, create_access_token(subject=user.id))
+    return {"authenticated": True, "token_type": "cookie", "csrf_token": csrf_token}
+
+
+
+@router.get("/csrf")
+async def get_csrf_token(request: Request):
+    # CSRF tokens are not authentication credentials. Returning this value
+    # allows a separately hosted frontend to set the required request header.
+    return {"csrf_token": request.cookies.get(CSRF_COOKIE)}
 
 
 @router.post("/logout")
