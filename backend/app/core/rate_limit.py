@@ -45,7 +45,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         # handling at the ASGI server/load balancer when deploying behind a proxy.
         client_ip = request.client.host if request.client else "unknown"
         bucket = int(__import__("time").time()) // window
-        key = f"rate-limit:{request.method}:{request.url.path}:{client_ip}:{bucket}"
+        route_key = "/youtube/analytics/*/sync" if request.url.path.endswith("/sync") else request.url.path\n        key = f"rate-limit:{request.method}:{route_key}:{client_ip}:{bucket}"
         client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
         try:
             async with client.pipeline(transaction=True) as pipe:
@@ -54,7 +54,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
                 count, _ = await pipe.execute()
         except RedisError:
             logger.exception("Redis rate-limit backend unavailable")
-            if settings.RATE_LIMIT_FAIL_CLOSED:
+            if settings.RATE_LIMIT_FAIL_CLOSED or settings.APP_ENV.lower() == "production":
                 return JSONResponse(status_code=503, content={"detail": "Request protection is temporarily unavailable."})
             return await call_next(request)
         finally:
