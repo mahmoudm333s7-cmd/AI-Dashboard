@@ -169,3 +169,14 @@ def test_youtube_oauth_invalid_encryption_key_fails_closed(monkeypatch):
     monkeypatch.setattr(settings, "OAUTH_TOKEN_ENCRYPTION_KEY", "not-a-fernet-key")
     with pytest.raises(RuntimeError):
         encrypt_token("sensitive-token")
+
+
+def test_youtube_oauth_pkce_pair_is_s256_compatible():
+    import base64
+    import hashlib
+    from app.services.youtube_oauth_service import create_pkce_pair
+
+    verifier, challenge = create_pkce_pair()
+    expected = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    assert 43 <= len(verifier) <= 128
+    assert challenge == expected
