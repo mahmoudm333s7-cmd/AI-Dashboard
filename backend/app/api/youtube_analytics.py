@@ -100,6 +100,9 @@ async def sync_channel_analytics(
     except ReauthorizationRequired:
         await db.rollback()
         failed_run = await db.get(YouTubeSyncRun, run.id)
+        failed_connection = await db.get(YouTubeOAuthConnection, connection.id)
+        if failed_connection:
+            failed_connection.status = "reauthorization_required"
         if failed_run:
             failed_run.status = "reauthorization_required"
             failed_run.error_code = "reauthorization_required"
