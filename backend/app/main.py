@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.rate_limit import RedisRateLimitMiddleware
 
 from app.api import auth, ai, social, youtube, youtube_oauth, youtube_analytics
 from app.core.config import settings
@@ -20,7 +21,8 @@ from app.models.models import (
     YouTubeAIInsight,
 )
 
-app = FastAPI(title="AI Dashboard API", version="0.2.0")
+app = FastAPI(title="AI Dashboard API", version="0.3.0")
+app.add_middleware(RedisRateLimitMiddleware)
 
 # Never use a wildcard origin with credentialed requests. Configure the exact
 # frontend origins through BACKEND_CORS_ORIGINS in the backend environment.
