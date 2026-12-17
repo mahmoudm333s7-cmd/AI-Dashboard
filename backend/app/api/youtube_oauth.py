@@ -301,8 +301,8 @@ async def disconnect_youtube_connection(
         "status": "disconnected",
         "provider_revocation": "confirmed" if revoked else "not_confirmed",
         "message": (
-            "Local credentials deleted. Google revocation was confirmed."
+            "Local credentials and stored analytics were deleted. Google revocation was confirmed."
             if revoked
-            else "Local credentials deleted. If needed, revoke the app in your Google Account permissions."
+            else "Local credentials and stored analytics were deleted. If needed, revoke the app in your Google Account permissions."
         ),
     }
