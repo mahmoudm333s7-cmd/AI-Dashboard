@@ -15,7 +15,7 @@ import {
   ChevronRight,
   Zap,
   CheckSquare,
-  Youtube,
+  PlayCircle,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -37,7 +37,7 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
   const navItems = [
     { name: t.navHome, path: "/dashboard", icon: LayoutDashboard },
     { name: t.navAnalytics, path: "/analytics", icon: BarChart3 },
-    { name: language === "ar" ? "قنوات YouTube" : "YouTube Channels", path: "/youtube", icon: Youtube },
+    { name: language === "ar" ? "قنوات YouTube" : "YouTube Channels", path: "/youtube", icon: PlayCircle },
     { name: t.navStudio, path: "/content", icon: PenTool },
     { name: t.navAssistant, path: "/assistant", icon: MessageSquare },
     { name: t.navIntegrations, path: "/integrations", icon: Share2 },
