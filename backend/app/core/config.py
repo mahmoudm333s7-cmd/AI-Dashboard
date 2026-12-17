@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     AUTO_CREATE_DB_SCHEMA: bool = True
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_FAIL_CLOSED: bool = False
+    TRUSTED_PROXY_IPS: str = ""
 
     # =========================
     # AI PROVIDERS
