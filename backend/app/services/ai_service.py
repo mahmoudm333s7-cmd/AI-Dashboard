@@ -178,15 +178,6 @@ If the topic requires factual claims, phrase uncertain claims cautiously.
         return reply
 
 
-class VoiceAIService:
-    @staticmethod
-    async def process_voice_stream(audio_bytes: bytes) -> dict[str, Any]:
-        raise HTTPException(
-            status_code=503,
-            detail="Voice processing is not connected to a transcription provider yet.",
-        )
-
-
     @staticmethod
     async def get_youtube_analytics_insights(
         facts: dict[str, Any],
@@ -226,3 +217,12 @@ Do not add markdown or any extra fields.
             "Not available: posting-time performance data was not included in this report."
         )
         return validated
+
+
+class VoiceAIService:
+    @staticmethod
+    async def process_voice_stream(audio_bytes: bytes) -> dict[str, Any]:
+        raise HTTPException(
+            status_code=503,
+            detail="Voice processing is not connected to a transcription provider yet.",
+        )
