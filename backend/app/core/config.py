@@ -12,8 +12,6 @@ class Settings(BaseSettings):
     # =========================
     # SECURITY
     # =========================
-    # No usable default: a committed signing key would let anyone forge tokens.
-    # Copy .env.example to backend/.env and generate one.
     SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
@@ -38,6 +36,13 @@ class Settings(BaseSettings):
     CLAUDE_API_KEY: str = ""
 
     # =========================
+    # YOUTUBE DATA API
+    # =========================
+    # Server-side only. Never expose this as a NEXT_PUBLIC variable.
+    YOUTUBE_API_KEY: str = ""
+    YOUTUBE_CACHE_TTL_SECONDS: int = 600
+
+    # =========================
     # CORS
     # =========================
     BACKEND_CORS_ORIGINS: List[str] = [
@@ -49,7 +54,7 @@ class Settings(BaseSettings):
     @classmethod
     def assemble_cors(cls, v):
         if isinstance(v, str):
-            return [i.strip() for i in v.split(",")]
+            return [i.strip() for i in v.split(",") if i.strip()]
         return v
 
     @model_validator(mode="after")
