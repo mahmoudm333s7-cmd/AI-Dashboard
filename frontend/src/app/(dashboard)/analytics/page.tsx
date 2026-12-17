@@ -542,8 +542,8 @@ export default function AnalyticsPage() {
             </div>
             <p className="text-[10px] text-zinc-500">
               {isArabic
-                ? `الفترة المعروضة حسب توقيت التقارير: ${growth.report_timezone}. أقدم تاريخ متاح في الفترة: ${growth.earliest_available_date ?? "—"}.`
-                : `Provider report timezone: ${growth.report_timezone}. Earliest available date in range: ${growth.earliest_available_date ?? "—"}.`}
+                ? `الفترة المعروضة حسب توقيت التقارير: ${growth?.report_timezone ?? "—"}. أقدم تاريخ متاح في الفترة: ${growth?.earliest_available_date ?? "—"}.`
+                : `Provider report timezone: ${growth?.report_timezone ?? "—"}. Earliest available date in range: ${growth?.earliest_available_date ?? "—"}.`}
             </p>
           </>
         )}
