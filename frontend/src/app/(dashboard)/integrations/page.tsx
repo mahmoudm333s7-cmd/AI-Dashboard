@@ -13,7 +13,15 @@ import {
 } from "lucide-react";
 
 import { Linkedin, Youtube, Instagram, Facebook } from "@/components/BrandIcons";
-import { ApiError, apiRequest, getAuthToken, type SocialConnection, type YouTubeOAuthConnection } from "@/lib/api";
+import {
+  ApiError,
+  getAuthToken,
+  listYouTubeOAuthConnections,
+  startYouTubeOAuth,
+  disconnectYouTubeOAuth,
+  type SocialConnection,
+  type YouTubeOAuthConnection,
+} from "@/lib/api";
 import { loadConnections } from "@/lib/data";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -40,6 +48,24 @@ export default function IntegrationsPage() {
   const isArabic = language === "ar";
 
   useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("youtube");
+    if (!status) return;
+    const messages: Record<string, string> = {
+      connected: isArabic ? "تم ربط قناة YouTube بنجاح." : "YouTube channel connected successfully.",
+      denied: isArabic ? "تم إلغاء موافقة Google." : "Google access was cancelled.",
+      failed: isArabic ? "تعذر إكمال عملية الربط." : "The connection could not be completed.",
+      invalid_state: isArabic ? "جلسة الربط غير صالحة أو استُخدمت سابقًا." : "The OAuth state was invalid or already used.",
+      expired_state: isArabic ? "انتهت صلاحية جلسة الربط. حاول مجددًا." : "The OAuth session expired. Try again.",
+      provider_error: isArabic ? "تعذر التحقق من القناة لدى Google." : "Google could not verify the channel.",
+      no_channel: isArabic ? "لم يتم العثور على قناة مرتبطة بهذا الحساب." : "No YouTube channel was found for this Google account.",
+      insufficient_scope: isArabic ? "لم يتم منح كل صلاحيات القراءة المطلوبة." : "The required read-only permissions were not granted.",
+      user_unavailable: isArabic ? "الحساب المحلي لم يعد متاحًا." : "The local user account is unavailable.",
+    };
+    setConnectionNotice(messages[status] ?? (isArabic ? "اكتملت عملية الربط." : "OAuth flow finished."));
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [isArabic]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -59,7 +85,7 @@ export default function IntegrationsPage() {
   useEffect(() => {
     let cancelled = false;
     if (!getAuthToken()) return;
-    apiRequest<YouTubeOAuthConnection[]>("/oauth/youtube/connections")
+    listYouTubeOAuthConnections()
       .then((items) => {
         if (!cancelled) setYoutubeConnections(items);
       })
@@ -81,9 +107,7 @@ export default function IntegrationsPage() {
     setConnectingYoutube(true);
     setError(null);
     try {
-      const result = await apiRequest<{ authorization_url: string }>("/oauth/youtube/authorize", {
-        method: "POST",
-      });
+      const result = await startYouTubeOAuth();
       window.location.assign(result.authorization_url);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.errorTitle);
@@ -95,7 +119,7 @@ export default function IntegrationsPage() {
     setDisconnectingId(connectionId);
     setError(null);
     try {
-      await apiRequest(`/oauth/youtube/connections/${connectionId}`, { method: "DELETE" });
+      await disconnectYouTubeOAuth(connectionId);
       setYoutubeConnections((items) => items.filter((item) => item.id !== connectionId));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.errorTitle);
@@ -129,7 +153,9 @@ export default function IntegrationsPage() {
         ? "تحليل قناة عامة من رابط أو @handle، ثم مؤشرات محسوبة من بيانات YouTube."
         : "Analyze a public channel from a link or @handle, with metrics computed from YouTube data.",
       status: "not_connected",
-      reason: isArabic\n        ? "اربط قناتك عبر Google OAuth بصلاحيات قراءة فقط لتحصل على تحليلات مالك القناة."\n        : "Connect through Google OAuth with read-only permissions for owner-authorized channel analytics.",
+      reason: isArabic
+        ? "اربط قناتك عبر Google OAuth بصلاحيات قراءة فقط لتحصل على تحليلات مالك القناة."
+        : "Connect through Google OAuth with read-only permissions for owner-authorized channel analytics.",
       icon: Youtube,
       color: "#ff0000",
     },
@@ -221,7 +247,9 @@ export default function IntegrationsPage() {
           <div className="space-y-4">
             {platforms.map((plat) => {
               const Icon = plat.icon;
-              const isConnected = plat.id === "youtube"\n                ? youtubeConnections.length > 0\n                : connections.some((c) => c.platform === plat.id);
+              const isConnected = plat.id === "youtube"
+                ? youtubeConnections.length > 0
+                : connections.some((c) => c.platform === plat.id);
               const statusLabel = isConnected
                 ? t.statusConnected
                 : plat.status === "not_connected"
