@@ -9,7 +9,7 @@ A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube c
 | 0–1 | Repository cleanup, demo mode, CI, account registration/login | Implemented across PRs #1 and #6 |
 | 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; review pending |
 | 3 | YouTube Data API v3 public channel/video integration | Implemented on PR #4; review pending |
-| 4 | Persistent provider ingestion and historical analytics | Planned |
+| 4 | Persistent YouTube Analytics ingestion and historical storage | Implemented on PR #7; review pending |
 | 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
 | 6 | Growth dashboards and date-range analytics | Planned |
 | 7 | AI insights, privacy controls and production launch | Planned |
@@ -105,6 +105,15 @@ The video limit is constrained to 1–50. Upload retrieval uses `channels.list`,
 - `GET /api/v1/oauth/youtube/connections` — authenticated; lists only the current user's linked channels and never returns tokens.
 - `DELETE /api/v1/oauth/youtube/connections/{connection_id}` — authenticated; deletes local credentials and attempts Google revocation.
 
+### Owner analytics and historical reports
+- `POST /api/v1/youtube/analytics/{connection_id}/sync?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` — manually imports up to 365 days of owner-authorized daily reports and top-video metrics.
+- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns stored daily and monthly views/subscriber changes.
+- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — ranks videos within the exact stored period.
+- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, trimmed average, outliers and Public Engagement Rate over the returned video sample.
+- `GET /api/v1/youtube/analytics/{connection_id}/sync-runs` — sync history and status.
+
+Daily YouTube Analytics reports use Pacific Time. The API stores that timezone with each daily record. Monthly summaries expose reported-day coverage; missing dates are not filled with zeros. Video statistics describe up to the top 50 videos returned for the selected period, not necessarily every video ever uploaded.
+
 ## Local development
 
 Requirements: Node.js 22+, Python 3.12+.
@@ -131,7 +140,7 @@ Open `http://localhost:3000/register` to create a user, then visit `/integration
 
 ## Data freshness, quota and historical limitations
 
-The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. Historical owner analytics ingestion, backfill, scheduled refresh, and growth charts are not implemented yet. Growth charts must start at the earliest date actually returned by YouTube Analytics; the app must not fabricate points back to channel creation.
+The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
 
 YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
@@ -141,7 +150,7 @@ YouTube daily/monthly analytics use provider-defined reporting dates and timezon
 - Replace localStorage JWT storage with secure HttpOnly cookies.
 - Add Alembic migrations; the current startup `create_all` behavior is for development, not production schema evolution.
 - Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
-- Implement persistent analytics snapshots, scheduled ingestion, historical backfill and dashboard charts.
+- Add scheduled ingestion, automatic multi-year backfill, and migration tooling. Manual sync and growth charts are implemented but still need provider-credential testing.
 - Complete Google OAuth verification and review each provider's developer policies.
 - Keep AI calls opt-in and disclose any provider costs.
 
