@@ -96,3 +96,33 @@ def test_cors_rejects_unconfigured_origin(client):
     )
     assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_ai_generation_does_not_return_mock_content(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/generate",
+        headers=auth_headers,
+        json={"platform": "linkedin", "topic": "test topic"},
+    )
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def test_ai_chat_does_not_return_mock_content(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/chat",
+        headers=auth_headers,
+        json={"query": "analyze my recent posts", "history": []},
+    )
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+
+
+def test_voice_endpoint_is_explicitly_unavailable_until_integrated(client, auth_headers):
+    response = client.post(
+        "/api/v1/ai/voice",
+        headers=auth_headers,
+        files={"file": ("voice.wav", b"audio-bytes", "audio/wav")},
+    )
+    assert response.status_code == 503
+    assert "transcription provider" in response.json()["detail"]
