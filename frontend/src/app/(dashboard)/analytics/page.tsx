@@ -12,6 +12,8 @@ import {
   getYouTubeGrowth,
   getYouTubeTopVideos,
   getYouTubeVideoStatistics,
+  getSavedYouTubeAIInsight,
+  generateYouTubeAIInsight,
   listYouTubeOAuthConnections,
   syncYouTubeAnalytics,
   type AnalyticsInsight,
@@ -19,6 +21,7 @@ import {
   type YouTubeOAuthConnection,
   type YouTubeTopVideo,
   type YouTubeVideoStatistics,
+  type YouTubeAIInsightRecord,
 } from "@/lib/api";
 import { loadInsight, type DataSource } from "@/lib/data";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -44,6 +47,9 @@ export default function AnalyticsPage() {
   const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
   const [topVideos, setTopVideos] = useState<YouTubeTopVideo[]>([]);
   const [videoStatistics, setVideoStatistics] = useState<YouTubeVideoStatistics | null>(null);
+  const [aiInsight, setAiInsight] = useState<YouTubeAIInsightRecord | null>(null);
+  const [generatingAiInsight, setGeneratingAiInsight] = useState(false);
+  const [aiInsightError, setAiInsightError] = useState<string | null>(null);
   const [ownerLoading, setOwnerLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
@@ -110,19 +116,27 @@ export default function AnalyticsPage() {
     setOwnerLoading(true);
     setOwnerError(null);
     try {
-      const [growthResult, videoResult, statisticsResult] = await Promise.all([
+      const savedInsightRequest = getSavedYouTubeAIInsight(selectedConnectionId, startDate, endDate)
+        .catch((err) => {
+          if (err instanceof ApiError && err.status === 404) return null;
+          throw err;
+        });
+      const [growthResult, videoResult, statisticsResult, savedInsight] = await Promise.all([
         getYouTubeGrowth(selectedConnectionId, startDate, endDate),
         getYouTubeTopVideos(selectedConnectionId, startDate, endDate),
         getYouTubeVideoStatistics(selectedConnectionId, startDate, endDate),
+        savedInsightRequest,
       ]);
       setGrowth(growthResult);
       setTopVideos(videoResult.videos);
       setVideoStatistics(statisticsResult);
+      setAiInsight(savedInsight);
     } catch (err) {
       setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
       setGrowth(null);
       setTopVideos([]);
       setVideoStatistics(null);
+      setAiInsight(null);
     } finally {
       setOwnerLoading(false);
     }
@@ -149,6 +163,20 @@ export default function AnalyticsPage() {
       setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const generateAiInsight = async () => {
+    if (selectedConnectionId === null) return;
+    setGeneratingAiInsight(true);
+    setAiInsightError(null);
+    try {
+      const result = await generateYouTubeAIInsight(selectedConnectionId, startDate, endDate);
+      setAiInsight(result);
+    } catch (err) {
+      setAiInsightError(err instanceof ApiError ? err.message : t.errorTitle);
+    } finally {
+      setGeneratingAiInsight(false);
     }
   };
 
@@ -428,6 +456,62 @@ export default function AnalyticsPage() {
                 </div>
               </>
             )}
+
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white">{isArabic ? "رؤى الذكاء الاصطناعي" : "AI insights"}</h3>
+                  <p className="text-[10px] text-zinc-400 mt-1">
+                    {isArabic
+                      ? "اختياري — لا يتم إرسال أي بيانات إلى مزود AI إلا عند ضغطك على الزر."
+                      : "Optional — no data is sent to an AI provider unless you press the button."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={generateAiInsight}
+                  disabled={generatingAiInsight || ownerLoading}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
+                >
+                  <Sparkles className={`h-3.5 w-3.5 ${generatingAiInsight ? "animate-pulse" : ""}`} />
+                  {generatingAiInsight
+                    ? (isArabic ? "جارٍ التحليل..." : "Generating…")
+                    : (isArabic ? "إنشاء تحليل AI" : "Generate AI insight")}
+                </button>
+              </div>
+              <p className="text-[10px] text-amber-300/80">
+                {isArabic
+                  ? "قد يستهلك هذا الطلب حصة Gemini أو يترتب عليه تكلفة. الحد الحالي 3 طلبات لكل مستخدم خلال 24 ساعة."
+                  : "This may use Gemini quota or incur cost. Current limit: 3 requests per user per 24 hours."}
+              </p>
+              {aiInsightError && (
+                <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{aiInsightError}</p>
+              )}
+              {aiInsight && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-border/60 pt-4">
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-emerald-400">{t.insightStrength}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.why_successful}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-rose-400">{t.insightWeakness}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.why_failed}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-primary">{t.insightNext}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.what_to_publish_next}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-zinc-400">{t.insightBestTime}</h4>
+                    <p className="text-xs text-zinc-300 leading-relaxed">{aiInsight.insight.optimal_posting_time}</p>
+                  </div>
+                  <p className="md:col-span-2 text-[10px] text-zinc-500">
+                    {isArabic ? "تم توليد هذا الملخص بناءً على البيانات المحفوظة للفترة المحددة." : "Generated from stored metrics for the selected date range."}
+                    {" · "}{new Date(aiInsight.generated_at).toLocaleString()}
+                  </p>
+                </div>
+              )}
+            </div>
 
             <div className="space-y-3">
               <h3 className="text-sm font-bold text-white">{isArabic ? "أكثر الفيديوهات مشاهدة في الفترة المحددة" : "Top videos in the selected period"}</h3>
