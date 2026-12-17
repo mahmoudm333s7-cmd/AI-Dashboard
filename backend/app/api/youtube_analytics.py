@@ -125,6 +125,18 @@ async def sync_channel_analytics(
             status_code=502,
             detail="YouTube Analytics could not complete this sync. Try again later.",
         )
+    except Exception as exc:
+        await db.rollback()
+        failed_run = await db.get(YouTubeSyncRun, run.id)
+        if failed_run:
+            failed_run.status = "failed"
+            failed_run.error_code = "internal_error"
+            failed_run.completed_at = datetime.now(timezone.utc)
+        await db.commit()
+        raise HTTPException(
+            status_code=500,
+            detail="The analytics sync failed unexpectedly. No successful sync was recorded.",
+        ) from exc
 
     return {
         "sync_id": run.id,
