@@ -133,3 +133,13 @@ async def test_query_report_can_limit_to_single_top_video_page(monkeypatch):
     )
     assert len(rows) == 2
     assert calls == [1]
+
+
+@pytest.mark.asyncio
+async def test_sqlite_foreign_key_enforcement_is_enabled():
+    from app.core.database import engine
+
+    if engine.dialect.name == "sqlite":
+        async with engine.connect() as connection:
+            result = await connection.exec_driver_sql("PRAGMA foreign_keys")
+            assert result.scalar_one() == 1
