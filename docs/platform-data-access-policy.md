@@ -30,3 +30,7 @@ Use server-side OAuth 2.0 authorization-code flow. Request the minimum read-only
 
 ## Production safeguards
 OAuth tokens and PKCE verifiers are encrypted at rest with a server-only Fernet key; keep that key backed up securely and rotate it through a controlled re-encryption process. The OAuth callback consumes state once and validates PKCE. Disconnect deletes local credentials and all imported analytics linked to that connection through database cascades, then attempts provider revocation; the UI asks for confirmation and reports when Google revocation could not be confirmed. Before production, add managed database migrations, secure HttpOnly session cookies, HTTPS-only deployment, strict redirect URI allowlists, rate limits, sync locks, retries with backoff, audit events, tenant-isolation tests, and deletion workflows. Complete provider OAuth verification and policy review before public launch.
+
+
+## AI processing
+AI processing is separate from provider authorization. It is disabled unless a server-side Gemini key is configured and is triggered only by an explicit user action. The service sends a minimized set of stored aggregate metrics and video IDs, not OAuth tokens. Generated narratives are stored with the source facts and selected date range. The application enforces a maximum of three AI generations per user per 24 hours. AI-generated explanations are interpretive and must not be treated as verified causal findings; fields unsupported by the source report (such as posting time and hashtags) are forced to unavailable/empty.
