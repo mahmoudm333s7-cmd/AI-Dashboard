@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import logging
+import time
+
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -15,10 +17,6 @@ logger = logging.getLogger(__name__)
 
 class RedisRateLimitMiddleware(BaseHTTPMiddleware):
     """Protect authentication, OAuth, sync and AI endpoints across API replicas."""
-
-    def __init__(self, app):
-        super().__init__(app)
-        self.redis = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
 
     @staticmethod
     def _policy(method: str, path: str) -> tuple[int, int] | None:
@@ -41,11 +39,15 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         if policy is None:
             return await call_next(request)
         limit, window = policy
-        # Do not trust arbitrary X-Forwarded-For headers; configure trusted proxy
-        # handling at the ASGI server/load balancer when deploying behind a proxy.
+        # Never trust arbitrary X-Forwarded-For input. Resolve trusted proxies at ingress.
         client_ip = request.client.host if request.client else "unknown"
-        bucket = int(__import__("time").time()) // window
-        route_key = "/youtube/analytics/*/sync" if request.url.path.endswith("/sync") else request.url.path\n        key = f"rate-limit:{request.method}:{route_key}:{client_ip}:{bucket}"
+        bucket = int(time.time()) // window
+        route_key = (
+            "/youtube/analytics/*/sync"
+            if request.url.path.endswith("/sync")
+            else request.url.path
+        )
+        key = f"rate-limit:{request.method}:{route_key}:{client_ip}:{bucket}"
         client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=2)
         try:
             async with client.pipeline(transaction=True) as pipe:
@@ -55,7 +57,10 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         except RedisError:
             logger.exception("Redis rate-limit backend unavailable")
             if settings.RATE_LIMIT_FAIL_CLOSED or settings.APP_ENV.lower() == "production":
-                return JSONResponse(status_code=503, content={"detail": "Request protection is temporarily unavailable."})
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Request protection is temporarily unavailable."},
+                )
             return await call_next(request)
         finally:
             await client.aclose()
@@ -69,9 +74,3 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         response.headers["X-RateLimit-Limit"] = str(limit)
         response.headers["X-RateLimit-Remaining"] = str(max(0, limit - count))
         return response
-
-    async def __del__(self):
-        try:
-            await self.redis.aclose()
-        except Exception:
-            pass
