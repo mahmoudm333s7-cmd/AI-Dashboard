@@ -30,4 +30,4 @@ Run one Celery Beat process and one or more Celery workers as separate services 
 
 ## Release gate
 
-This branch adds HttpOnly-cookie/CSRF browser sessions, a bootstrap migration, and Redis-backed rate limiting. Expanded audit coverage beyond authentication, dependency vulnerability remediation, schema-drift review, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
+This branch adds HttpOnly-cookie/CSRF browser sessions, a bootstrap migration, and Redis-backed rate limiting. Expanded audit coverage beyond authentication, continuous dependency audit monitoring (CI enforces npm audit; latest scan reports zero vulnerabilities), schema-drift review, and live OAuth/worker verification are still required before production release. Do not expose the service publicly until those gates are completed.
