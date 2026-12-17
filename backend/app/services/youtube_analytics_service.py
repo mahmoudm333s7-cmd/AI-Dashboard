@@ -81,36 +81,64 @@ async def get_valid_access_token(
     return access_token
 
 
-async def _query_report(access_token: str, params: dict[str, Any]) -> list[dict[str, Any]]:
-    query = {"ids": "channel==MINE", **params}
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.get(
-                YOUTUBE_ANALYTICS_REPORTS_ENDPOINT,
-                params=query,
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-        if response.status_code != 200:
-            raise OAuthProviderError("YouTube Analytics rejected the report request.")
-        payload = response.json()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise OAuthProviderError("YouTube Analytics is temporarily unavailable.") from exc
+async def _query_report(
+    access_token: str,
+    params: dict[str, Any],
+    *,
+    paginate: bool = True,
+) -> list[dict[str, Any]]:
+    query_base = {"ids": "channel==MINE", **params}
+    page_size = min(max(int(query_base.pop("maxResults", 200)), 1), 200)
+    start_index = 1
+    all_rows: list[dict[str, Any]] = []
+    column_names: list[str] | None = None
 
-    if not isinstance(payload, dict):
-        raise OAuthProviderError("YouTube Analytics returned an unexpected report.")
-    headers = payload.get("columnHeaders") or []
-    rows = payload.get("rows") or []
-    if not isinstance(headers, list) or not isinstance(rows, list):
-        raise OAuthProviderError("YouTube Analytics returned an invalid report structure.")
-    names = [item.get("name") for item in headers if isinstance(item, dict)]
-    if len(names) != len(headers):
-        raise OAuthProviderError("YouTube Analytics returned invalid column metadata.")
-    return [
-        dict(zip(names, row))
-        for row in rows
-        if isinstance(row, list) and len(row) == len(names)
-    ]
+    while True:
+        query = {
+            **query_base,
+            "maxResults": page_size,
+            "startIndex": start_index,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(
+                    YOUTUBE_ANALYTICS_REPORTS_ENDPOINT,
+                    params=query,
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+            if response.status_code != 200:
+                raise OAuthProviderError("YouTube Analytics rejected the report request.")
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise OAuthProviderError("YouTube Analytics is temporarily unavailable.") from exc
 
+        if not isinstance(payload, dict):
+            raise OAuthProviderError("YouTube Analytics returned an unexpected report.")
+        headers = payload.get("columnHeaders") or []
+        rows = payload.get("rows") or []
+        if not isinstance(headers, list) or not isinstance(rows, list):
+            raise OAuthProviderError("YouTube Analytics returned an invalid report structure.")
+        names = [item.get("name") for item in headers if isinstance(item, dict)]
+        if len(names) != len(headers):
+            raise OAuthProviderError("YouTube Analytics returned invalid column metadata.")
+        if column_names is None:
+            column_names = names
+        elif names != column_names:
+            raise OAuthProviderError("YouTube Analytics changed report columns during pagination.")
+
+        page = [
+            dict(zip(names, row))
+            for row in rows
+            if isinstance(row, list) and len(row) == len(names)
+        ]
+        all_rows.extend(page)
+        if not paginate or len(page) < page_size:
+            break
+        if not page:
+            break
+        start_index += len(page)
+
+    return all_rows
 
 async def _video_metadata(access_token: str, video_ids: list[str]) -> dict[str, dict[str, Any]]:
     if not video_ids:
@@ -166,7 +194,7 @@ async def sync_youtube_reports(
         "dimensions": "video",
         "sort": "-views",
         "maxResults": 50,
-    })
+    }, paginate=False)
 
     daily_count = 0
     for item in daily_rows:
