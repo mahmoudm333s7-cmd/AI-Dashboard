@@ -15,7 +15,7 @@ from celery import shared_task
 from sqlalchemy import select, delete
 
 from app.core.config import settings
-from app.core.database import AsyncSessionLocal
+from app.core.database import AsyncSessionLocal, engine
 from app.models.models import (
     YouTubeChannelMetadata,
     YouTubeOAuthConnection,
@@ -196,7 +196,9 @@ async def _sync_all_youtube_channels_async(task_id: str | None) -> dict[str, obj
         return {"processed": len(connection_ids), "results": results}
     finally:
         client.close()
-
+        # Celery tasks use asyncio.run(); dispose pooled async connections before
+        # that event loop closes so the next task can safely create a fresh pool.
+        await engine.dispose()
 
 
 @shared_task(
@@ -213,9 +215,13 @@ def purge_expired_security_audit_events() -> dict[str, int]:
 async def _purge_expired_security_audit_events_async() -> dict[str, int]:
     retention_days = max(30, min(settings.SECURITY_AUDIT_RETENTION_DAYS, 3650))
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
-    async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            delete(SecurityAuditEvent).where(SecurityAuditEvent.created_at < cutoff)
-        )
-        await db.commit()
-        return {"deleted_events": result.rowcount or 0}
+    try:
+        async with AsyncSessionLocal() as db:
+            result = await db.execute(
+                delete(SecurityAuditEvent).where(SecurityAuditEvent.created_at < cutoff)
+            )
+            await db.commit()
+            return {"deleted_events": result.rowcount or 0}
+    finally:
+        # Celery invokes each task in its own asyncio.run() loop.
+        await engine.dispose()
