@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 import base64
 import hashlib
+import secrets
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -66,7 +67,7 @@ def decrypt_token(value: str) -> str:
 
 
 def create_pkce_pair() -> tuple[str, str]:
-    verifier = __import__("secrets").token_urlsafe(64)
+    verifier = secrets.token_urlsafe(64)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
     return verifier, challenge
@@ -141,3 +142,24 @@ async def revoke_google_token(token: str) -> bool:
         return response.status_code == 200
     except httpx.HTTPError:
         return False
+
+
+async def refresh_access_token(refresh_token: str) -> dict[str, Any]:
+    """Exchange a stored refresh token for a short-lived access token."""
+    data = {
+        "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+        "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET,
+        "refresh_token": refresh_token,
+        "grant_type": "refresh_token",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.post(GOOGLE_TOKEN_ENDPOINT, data=data)
+        if response.status_code != 200:
+            raise OAuthProviderError("Google rejected the refresh token.")
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise OAuthProviderError("Google token refresh is temporarily unavailable.") from exc
+    if not isinstance(payload, dict) or not payload.get("access_token"):
+        raise OAuthProviderError("Google did not return a refreshed access token.")
+    return payload
