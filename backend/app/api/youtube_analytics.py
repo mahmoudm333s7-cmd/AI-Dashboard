@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from contextlib import asynccontextmanager
 import secrets
 
@@ -88,7 +89,7 @@ async def sync_channel_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
     latest_allowed_date = today - timedelta(days=1)
     default_end_date = today - timedelta(days=3)
     selected_end = end_date or default_end_date
