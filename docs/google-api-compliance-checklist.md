@@ -9,7 +9,8 @@
 - [ ] Authorized data is visible only to the authorizing user or expressly approved agents.
 - [ ] All YouTube data views display source attribution; historical values show their actual reporting period/timezone.
 - [ ] Provide an easy in-product disconnect and data deletion flow.
-- [ ] Reconfirm tokens and delete associated API data within provider-required timelines when authorization is revoked or cannot be refreshed.
+- [ ] Revalidate owner authorization at least every 30 days and delete data if authorization remains unverifiable for 30 days.
+- [ ] Complete user-requested data/account deletion as soon as possible and within 7 calendar days.
 
 ## Google Cloud setup
 - [ ] Separate development/test and production Cloud projects.
@@ -19,7 +20,7 @@
 - [ ] Register exact production redirect URI; no localhost URI in production.
 - [ ] Request only the minimum required read-only scopes.
 - [ ] Add support and developer contact emails that are monitored.
-- [ ] Submit scope verification when required; do not assume a private beta bypasses provider policies.
+- [ ] Submit scope verification when required; do not assume a private beta bypasses provider policies. Google review can take weeks; start the process well before the intended public launch.
 
 ## Derived metrics and storage amendment (required before enabling AI insights or custom analytics)
 - [ ] Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until the project owner has accepted the amendment and obtained any required use-case approval.
