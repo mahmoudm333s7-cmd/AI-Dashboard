@@ -20,7 +20,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const verifyAccess = async () => {
       try {
         const user = await apiRequest<{ privacy_policy_version?: string | null; terms_version?: string | null }>("/auth/me");
-        if (user.privacy_policy_version !== "2026-12-20-v1" || user.terms_version !== "2026-12-20-v1") {
+        if (user.privacy_policy_version !== "2026-12-20-v2" || user.terms_version !== "2026-12-20-v2") {
           if (active) router.replace("/accept-policy");
           return;
         }
