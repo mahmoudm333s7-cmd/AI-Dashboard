@@ -65,9 +65,9 @@ def test_registration_requires_privacy_policy_acceptance(client):
 def test_me_reports_accepted_privacy_policy(client, auth_headers):
     response = client.get("/api/v1/auth/me", headers=auth_headers)
     assert response.status_code == 200
-    assert response.json()["privacy_policy_version"] == "2026-12-20-v1"
+    assert response.json()["privacy_policy_version"] == "2026-12-20-v2"
     assert response.json()["privacy_policy_accepted_at"] is not None
-    assert response.json()["terms_version"] == "2026-12-20-v1"
+    assert response.json()["terms_version"] == "2026-12-20-v2"
     assert response.json()["terms_accepted_at"] is not None
 
 
