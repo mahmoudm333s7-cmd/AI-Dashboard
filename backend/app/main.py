@@ -54,3 +54,8 @@ app.include_router(youtube_analytics.router, prefix="/api/v1")
 @app.get("/")
 async def root():
     return {"message": "NextTake API is running", "version": "0.3.0"}
+
+
+@app.get("/api/v1/health")
+async def api_health():
+    return {"status": "ok", "service": "nexttake-api", "version": "0.3.0"}
