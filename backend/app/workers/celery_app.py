@@ -29,6 +29,10 @@ celery_app.conf.update(
             "task": "app.workers.youtube_sync_tasks.purge_expired_security_audit_events",
             "schedule": crontab(minute=30, hour=3),
         },
+        "purge-unverified-youtube-data": {
+            "task": "app.workers.youtube_sync_tasks.purge_unverified_youtube_data",
+            "schedule": crontab(minute=45, hour=3),
+        },
         "sync-youtube-owner-analytics": {
             "task": "app.workers.youtube_sync_tasks.sync_all_youtube_channels",
             "schedule": crontab(minute=0, hour=f"*/{max(1, min(settings.YOUTUBE_SYNC_INTERVAL_HOURS, 24))}"),
