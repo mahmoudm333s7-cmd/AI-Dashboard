@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { AlertTriangle, ExternalLink, PlayCircle, Search, Users, Eye, Video } from "lucide-react";
+import { Youtube } from "@/components/BrandIcons";
 import { apiRequest, ApiError } from "@/lib/api";
 import { useLanguage } from "@/lib/LanguageContext";
 
