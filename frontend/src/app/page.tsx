@@ -9,6 +9,7 @@ import {
   BarChart3, 
   Share2, 
   Brain,
+  Activity,
   ArrowLeft,
   ArrowRight,
   Globe
