@@ -30,7 +30,7 @@ def auth_headers(client):
     password = "test-password-123"
     client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": password, "full_name": "Smoke Test", "accept_privacy_policy": True},
+        json={"email": email, "password": password, "full_name": "Smoke Test", "accept_privacy_policy": True, "accept_terms": True},
     )
     csrf_response = client.get("/api/v1/auth/csrf")
     csrf = csrf_response.json()["csrf_token"]
