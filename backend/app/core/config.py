@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4.1-mini"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     CLAUDE_API_KEY: str = ""
 
     # =========================
@@ -62,9 +62,9 @@ class Settings(BaseSettings):
     YOUTUBE_DERIVED_METRICS_APPROVED: bool = False
 
     # Gemini safety budgets are app-side limits, not Google's published free-tier quota.
-    GEMINI_USER_PER_MINUTE_LIMIT: int = 2
-    GEMINI_USER_DAILY_LIMIT: int = 5
-    GEMINI_PROJECT_DAILY_LIMIT: int = 50
+    GEMINI_USER_PER_MINUTE_LIMIT: int = 1
+    GEMINI_USER_DAILY_LIMIT: int = 2
+    GEMINI_PROJECT_DAILY_LIMIT: int = 20
 
     # =========================
     # YOUTUBE OWNER OAUTH
