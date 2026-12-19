@@ -33,6 +33,7 @@ Instagram/TikTok, publishing, competitor tracking, predictive metrics, subscript
 ## Release gates
 - No fake/demo values in production.
 - Overview is useful immediately after connection and clearly guides first sync if no report exists.
+- Until the YouTube derived-metrics amendment is accepted, the product displays raw API values only; no custom aggregates, scores, net/cumulative metrics or AI interpretations of YouTube API data are enabled.
 - Owner-authorized data is only visible to the authorizing user.
 - OAuth review/verification status is understood and the chosen rollout is permitted.
 - Restore drill has passed.
