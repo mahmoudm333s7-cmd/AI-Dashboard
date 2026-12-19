@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from redis.asyncio import Redis
@@ -16,7 +18,10 @@ async def enforce_gemini_budget(user_id: int) -> None:
         raise HTTPException(status_code=503, detail="AI features are not configured. Set GEMINI_API_KEY on the server to enable them.")
     now = int(time.time())
     minute_bucket = now // 60
-    day_bucket = now // 86400
+    pacific_now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    next_pacific_midnight = (pacific_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_ttl = max(60, int((next_pacific_midnight - pacific_now).total_seconds()) + 60)
+    day_bucket = pacific_now.date().isoformat()
     user_minute_key = f"nexttake:gemini:user:{user_id}:minute:{minute_bucket}"
     user_day_key = f"nexttake:gemini:user:{user_id}:day:{day_bucket}"
     project_day_key = f"nexttake:gemini:project:day:{day_bucket}"
@@ -47,6 +52,7 @@ async def enforce_gemini_budget(user_id: int) -> None:
             max(1, settings.GEMINI_USER_PER_MINUTE_LIMIT),
             max(1, settings.GEMINI_USER_DAILY_LIMIT),
             max(1, settings.GEMINI_PROJECT_DAILY_LIMIT),
+            daily_ttl,
         )
     except RedisError as exc:
         raise HTTPException(status_code=503, detail="AI usage protection is temporarily unavailable. Please retry shortly.") from exc
@@ -67,7 +73,10 @@ async def enforce_youtube_user_budget(user_id: int) -> None:
         raise HTTPException(status_code=503, detail="YouTube Data API is not configured on this deployment.")
     now = int(time.time())
     minute_bucket = now // 60
-    day_bucket = now // 86400
+    pacific_now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    next_pacific_midnight = (pacific_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_ttl = max(60, int((next_pacific_midnight - pacific_now).total_seconds()) + 60)
+    day_bucket = pacific_now.date().isoformat()
     minute_key = f"nexttake:youtube:user:{user_id}:minute:{minute_bucket}"
     day_key = f"nexttake:youtube:user:{user_id}:day:{day_bucket}"
     script = """
@@ -78,7 +87,7 @@ async def enforce_youtube_user_budget(user_id: int) -> None:
     redis.call('INCR', KEYS[1])
     redis.call('EXPIRE', KEYS[1], 120)
     redis.call('INCR', KEYS[2])
-    redis.call('EXPIRE', KEYS[2], 172800)
+    redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
     return 0
     """
     client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
@@ -90,6 +99,7 @@ async def enforce_youtube_user_budget(user_id: int) -> None:
             day_key,
             max(1, settings.YOUTUBE_USER_PER_MINUTE_LIMIT),
             max(1, settings.YOUTUBE_USER_DAILY_LIMIT),
+            daily_ttl,
         )
     except RedisError as exc:
         raise HTTPException(status_code=503, detail="YouTube usage protection is temporarily unavailable. Please retry shortly.") from exc
@@ -105,7 +115,10 @@ async def enforce_youtube_sync_budget(user_id: int) -> None:
     """Keep expensive manual historical report syncs bounded per account."""
     now = int(time.time())
     minute_bucket = now // 60
-    day_bucket = now // 86400
+    pacific_now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    next_pacific_midnight = (pacific_now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    daily_ttl = max(60, int((next_pacific_midnight - pacific_now).total_seconds()) + 60)
+    day_bucket = pacific_now.date().isoformat()
     minute_key = f"nexttake:youtube:sync:user:{user_id}:minute:{minute_bucket}"
     day_key = f"nexttake:youtube:sync:user:{user_id}:day:{day_bucket}"
     script = """
@@ -116,7 +129,7 @@ async def enforce_youtube_sync_budget(user_id: int) -> None:
     redis.call('INCR', KEYS[1])
     redis.call('EXPIRE', KEYS[1], 120)
     redis.call('INCR', KEYS[2])
-    redis.call('EXPIRE', KEYS[2], 172800)
+    redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
     return 0
     """
     client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
@@ -128,6 +141,7 @@ async def enforce_youtube_sync_budget(user_id: int) -> None:
             day_key,
             max(1, settings.YOUTUBE_MANUAL_SYNC_PER_MINUTE_LIMIT),
             max(1, settings.YOUTUBE_MANUAL_SYNC_DAILY_LIMIT),
+            daily_ttl,
         )
     except RedisError as exc:
         raise HTTPException(status_code=503, detail="YouTube sync protection is temporarily unavailable. Please retry shortly.") from exc
