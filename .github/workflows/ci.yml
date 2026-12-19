@@ -73,6 +73,9 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt
 
+      - name: Validate operational scripts
+        run: bash -n ../scripts/backup-postgres.sh ../scripts/restore-drill.sh
+
       - name: Compile
         run: python -m compileall -q app
 
