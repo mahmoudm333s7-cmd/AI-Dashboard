@@ -23,7 +23,7 @@ export default function Topbar() {
     let mounted = true;
     const checkServer = async () => {
       try {
-        const res = await fetch(API_BASE_URL.replace(/\/api\/v1\/?$/, "/"), { cache: "no-store", credentials: "include" });
+        const res = await fetch(`${API_BASE_URL.replace(/\/$/, "")}/health`, { cache: "no-store", credentials: "include" });
         if (mounted) setServerOnline(res.ok);
       } catch { if (mounted) setServerOnline(false); }
     };
