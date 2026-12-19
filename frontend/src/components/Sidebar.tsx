@@ -52,7 +52,7 @@ export default function Sidebar({ onToggleCollapse }: SidebarProps) {
           <AnimatePresence>
             {!isCollapsed && (
               <motion.div initial={{ opacity: 0, x: dir === "rtl" ? 8 : -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="min-w-0">
-                <p className="text-[13px] font-bold tracking-[.12em] text-slate-100 truncate">PULSE<span className="text-[#3B82F6]">.AI</span></p>
+                <p className="text-[13px] font-bold tracking-[.12em] text-slate-100 truncate">NEXT<span className="text-[#3B82F6]">TAKE</span></p>
                 <p className="text-[9px] tracking-[.16em] text-slate-500 mt-0.5">{language === "ar" ? "منصة التحليلات" : "SOCIAL INTELLIGENCE"}</p>
               </motion.div>
             )}
