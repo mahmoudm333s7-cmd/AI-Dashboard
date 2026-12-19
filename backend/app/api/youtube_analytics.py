@@ -256,7 +256,7 @@ async def get_channel_growth(
         monthly_map: dict[str, dict] = {}
         cumulative = 0
         cumulative_contiguous = True
-        for record in records:
+        for index, record in enumerate(records):
             gained = record.subscribers_gained
             lost = record.subscribers_lost
             net = gained - lost if gained is not None and lost is not None else None
@@ -268,8 +268,8 @@ async def get_channel_growth(
                 cumulative_value = cumulative
             else:
                 cumulative_value = None
-            daily[records.index(record)]["net_subscribers"] = net
-            daily[records.index(record)]["cumulative_net_subscriber_change"] = cumulative_value
+            daily[index]["net_subscribers"] = net
+            daily[index]["cumulative_net_subscriber_change"] = cumulative_value
 
             month_key = record.report_date.strftime("%Y-%m")
             bucket = monthly_map.setdefault(month_key, {
@@ -336,8 +336,6 @@ async def get_top_videos(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
-        raise HTTPException(status_code=403, detail="Custom analytics statistics are disabled until the YouTube analytics policy amendment is accepted for this API project.")
     await _owned_connection(db, current_user.id, connection_id)
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
@@ -410,6 +408,8 @@ async def get_video_statistics(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
+        raise HTTPException(status_code=403, detail="Custom analytics statistics are disabled until the YouTube analytics policy amendment is accepted for this API project.")
     await _owned_connection(db, current_user.id, connection_id)
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
