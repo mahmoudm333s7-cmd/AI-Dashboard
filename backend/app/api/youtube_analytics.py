@@ -88,7 +88,6 @@ async def sync_channel_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
-    await enforce_youtube_sync_budget(current_user.id)
     today = datetime.now(timezone.utc).date()
     latest_allowed_date = today - timedelta(days=1)
     default_end_date = today - timedelta(days=3)
@@ -122,6 +121,7 @@ async def sync_channel_analytics(
             detail="Sync windows are limited to 365 days. Run multiple bounded backfills for older history.",
         )
 
+    await enforce_youtube_sync_budget(current_user.id)
     async with _connection_sync_lock(connection.id):
         run = YouTubeSyncRun(
             user_id=current_user.id,
