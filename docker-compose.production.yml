@@ -17,6 +17,23 @@ services:
       retries: 10
     networks: [internal]
 
+  db-restore:
+    image: postgres:16-alpine
+    profiles: ["restore"]
+    restart: "no"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}_restore
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - restore_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -157,6 +174,7 @@ volumes:
   redis_data:
   caddy_data:
   caddy_config:
+  restore_test_data:
 
 networks:
   internal:
