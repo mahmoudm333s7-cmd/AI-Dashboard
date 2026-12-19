@@ -52,6 +52,13 @@ class Settings(BaseSettings):
     # Server-side only. Never expose this as a NEXT_PUBLIC variable.
     YOUTUBE_API_KEY: str = ""
     YOUTUBE_CACHE_TTL_SECONDS: int = 600
+    # App-side safety ceiling; keep below the project's currently approved Google quota.
+    YOUTUBE_DAILY_QUOTA_BUDGET: int = 8000
+
+    # Gemini safety budgets are app-side limits, not Google's published free-tier quota.
+    GEMINI_USER_PER_MINUTE_LIMIT: int = 2
+    GEMINI_USER_DAILY_LIMIT: int = 5
+    GEMINI_PROJECT_DAILY_LIMIT: int = 50
 
     # =========================
     # YOUTUBE OWNER OAUTH
