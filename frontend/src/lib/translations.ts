@@ -116,14 +116,14 @@ export interface TranslationDict {
 
 export const translations: Record<"ar" | "en", TranslationDict> = {
   ar: {
-    brandName: "محمود خلف الله AI",
+    brandName: "NextTake",
     brandSlogan: "لوحة تحكم محتوى YouTube بالذكاء الاصطناعي",
     homeTitle1: "لوحة تحكم المحتوى",
     homeTitle2: "المبنية على أرقامك أنت",
     homeSubtitle:
       "حلّل قناتك، واعرف ما ينجح ولماذا، واحصل على أفكار فيديوهات مبنية على بيانات قناتك الحقيقية.",
     enterDashboard: "دخول لوحة التحكم",
-    footerRights: "© 2026 محمود خلف الله AI. جميع الحقوق محفوظة.",
+    footerRights: "© 2026 NextTake. جميع الحقوق محفوظة.",
 
     navHome: "الرئيسية",
     navAnalytics: "التحليلات",
