@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -31,6 +32,7 @@ from app.services.youtube_oauth_service import (
 )
 
 router = APIRouter(prefix="/oauth/youtube", tags=["YouTube OAuth"])
+logger = logging.getLogger(__name__)
 
 
 def _frontend_result(status: str, *, count: int | None = None) -> RedirectResponse:
@@ -152,6 +154,7 @@ async def youtube_oauth_callback(
         expires_in = 3600
     expires_at = now + timedelta(seconds=expires_in)
     saved = 0
+    initial_sync_connection_ids: list[int] = []
 
     for channel in channels:
         channel_id = channel["id"]
@@ -224,9 +227,19 @@ async def youtube_oauth_callback(
                 channel_metadata.channel_created_at = channel_created_at
             channel_metadata.metadata_refreshed_at = datetime.now(timezone.utc)
         saved += 1
+        if connection.status == "active" and connection.refresh_token_encrypted:
+            initial_sync_connection_ids.append(connection.id)
 
     await db.commit()
-    return _frontend_result("connected", count=saved)
+    # Queue the first report sync immediately; if Redis is temporarily unavailable,
+    # the user can still trigger a manual sync from Analytics.
+    try:
+        from app.workers.youtube_sync_tasks import sync_youtube_channel
+        for connection_id in initial_sync_connection_ids:
+            sync_youtube_channel.delay(connection_id)
+    except Exception:
+        logger.exception("Could not enqueue initial YouTube sync after OAuth callback.")
+    return _frontend_result("connected", count=saved, initial_sync_queued=len(initial_sync_connection_ids))
 
 
 @router.get("/connections")
