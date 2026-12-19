@@ -63,7 +63,7 @@ async def get_valid_access_token(
 
     if not connection.refresh_token_encrypted:
         connection.status = "reauthorization_required"
-        connection.reauthorization_required_at = connection.reauthorization_required_at or now
+        connection.reauthorization_required_at = getattr(connection, "reauthorization_required_at", None) or now
         await db.flush()
         raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.")
 
@@ -74,7 +74,7 @@ async def get_valid_access_token(
         expires_in = max(0, int(refreshed.get("expires_in", 3600)))
     except OAuthReauthorizationRequired as exc:
         connection.status = "reauthorization_required"
-        connection.reauthorization_required_at = connection.reauthorization_required_at or now
+        connection.reauthorization_required_at = getattr(connection, "reauthorization_required_at", None) or now
         await db.flush()
         raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.") from exc
     except (ValueError, RuntimeError, TypeError, OAuthProviderError) as exc:
