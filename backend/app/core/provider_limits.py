@@ -13,7 +13,7 @@ from app.core.config import settings
 async def enforce_gemini_budget(user_id: int) -> None:
     """Reserve one Gemini request within per-user and project safety budgets."""
     if not settings.GEMINI_API_KEY:
-        raise HTTPException(status_code=503, detail="AI features are not configured on this deployment.")
+        raise HTTPException(status_code=503, detail="AI features are not configured. Set GEMINI_API_KEY on the server to enable them.")
     now = int(time.time())
     minute_bucket = now // 60
     day_bucket = now // 86400
