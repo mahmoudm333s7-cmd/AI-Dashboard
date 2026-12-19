@@ -24,7 +24,6 @@ _CACHE: dict[str, tuple[float, Any]] = {}
 
 
 async def _cache_get(key: str) -> Any | None:
-    ttl = max(30, min(int(settings.YOUTUBE_CACHE_TTL_SECONDS), 3600))
     try:
         client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
         try:
