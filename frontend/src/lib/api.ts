@@ -227,12 +227,15 @@ export async function syncYouTubeAnalytics(
 
 export function getYouTubeGrowth(
   connectionId: number,
-  startDate: string,
-  endDate: string,
+  startDate?: string,
+  endDate?: string,
 ): Promise<YouTubeGrowthResponse> {
-  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  const query = new URLSearchParams();
+  if (startDate) query.set("start_date", startDate);
+  if (endDate) query.set("end_date", endDate);
+  const suffix = query.size ? `?${query.toString()}` : "";
   return apiRequest<YouTubeGrowthResponse>(
-    `/youtube/analytics/${connectionId}/growth?${query.toString()}`,
+    `/youtube/analytics/${connectionId}/growth${suffix}`,
   );
 }
 
