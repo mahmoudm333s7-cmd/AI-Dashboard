@@ -77,10 +77,10 @@ export default function DashboardPage() {
     const values = points.map((point) => point[key]).filter((value): value is number => value !== null);
     return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
   };
-  const totalViews = sumMetric("views");
-  const gained = sumMetric("subscribers_gained");
-  const lost = sumMetric("subscribers_lost");
-  const net = gained !== null && lost !== null ? gained - lost : null;
+  const latestPoint = points[points.length - 1] ?? null;
+  const totalViews = latestPoint?.views ?? null;
+  const gained = latestPoint?.subscribers_gained ?? null;
+  const lost = latestPoint?.subscribers_lost ?? null;
   const chartData = points.map((point) => ({
     date: dateLabel(point.date, language),
     views: point.views,
@@ -102,9 +102,9 @@ export default function DashboardPage() {
   };
 
   const cards = [
-    { label: isArabic ? "المشاهدات خلال آخر 28 يومًا" : "Views · last 28 reported days", value: compact(totalViews), icon: Eye },
-    { label: isArabic ? "المشتركون المكتسبون" : "Subscribers gained", value: compact(gained), icon: Users },
-    { label: isArabic ? "صافي تغير المشتركين" : "Net subscriber change", value: compact(net), icon: Activity },
+    { label: isArabic ? "مشاهدات أحدث يوم مُبلّغ" : "Views · latest reported day", value: compact(totalViews), icon: Eye },
+    { label: isArabic ? "مشتركون مكتسبون · أحدث يوم" : "Subscribers gained · latest day", value: compact(gained), icon: Users },
+    { label: isArabic ? "مشتركون مفقودون · أحدث يوم" : "Subscribers lost · latest day", value: compact(lost), icon: Activity },
   ];
 
   return (
@@ -171,7 +171,7 @@ export default function DashboardPage() {
           <section className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5 sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div><h2 className="font-bold text-white">{isArabic ? "اتجاه المشاهدات" : "Views trend"}</h2>
-                <p className="mt-1 text-xs text-slate-500">{isArabic ? "آخر 28 يومًا متاحًا في تقارير YouTube" : "Latest 28 days available in YouTube reports"}</p></div>
+                <p className="mt-1 text-xs text-slate-500">{isArabic ? `أحدث يوم متاح: ${latestPoint?.date ?? "—"} · يعرض الرسم القيم اليومية الخام` : `Latest available report day: ${latestPoint?.date ?? "—"} · chart shows raw daily values`}</p></div>
               <span className="rounded-lg border border-[#252B36] px-2.5 py-1 text-[10px] text-slate-400">{growth?.report_timezone ?? "America/Los_Angeles"}</span>
             </div>
             <div className="h-[280px]">
@@ -193,8 +193,8 @@ export default function DashboardPage() {
           </section>
           <p className="text-[10px] text-slate-500">
             {isArabic
-              ? `مصدر البيانات: YouTube Analytics API. تواريخ التقارير بتوقيت المحيط الهادئ (PT)، وهي منطقة التاريخ التي تعتمدها YouTube؛ أما أوقات التحديث فتُعرض حسب توقيت جهازك. آخر مزامنة: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString("ar-EG") : "غير متاحة"}.`
-              : `Source: YouTube Analytics API. Report dates use Pacific Time (PT), as defined by YouTube; refresh timestamps use your device timezone. Last sync: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString() : "not available"}.`}
+              ? `المصدر: YouTube Analytics API. نعرض مؤشرات YouTube الخام دون جمعها أو اشتقاق درجات إضافية قبل استيفاء متطلبات سياسة YouTube. تواريخ التقارير بتوقيت المحيط الهادئ (PT)؛ أوقات التحديث حسب جهازك. آخر مزامنة: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString("ar-EG") : "غير متاحة"}.`
+              : `Source: YouTube Analytics API. Raw YouTube metrics are shown without custom aggregation or derived scores until the required YouTube policy approval is in place. Report dates use Pacific Time (PT); refresh timestamps use your device timezone. Last sync: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString() : "not available"}.`}
           </p>
         </>
       )}
