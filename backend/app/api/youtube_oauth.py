@@ -217,9 +217,12 @@ async def youtube_oauth_callback(
                 user_id=owner.id,
                 connection_id=connection.id,
                 channel_created_at=channel_created_at,
+                metadata_refreshed_at=datetime.now(timezone.utc),
             ))
-        elif channel_created_at is not None:
-            channel_metadata.channel_created_at = channel_created_at
+        else:
+            if channel_created_at is not None:
+                channel_metadata.channel_created_at = channel_created_at
+            channel_metadata.metadata_refreshed_at = datetime.now(timezone.utc)
         saved += 1
 
     await db.commit()
