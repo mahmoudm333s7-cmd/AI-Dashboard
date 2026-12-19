@@ -127,6 +127,8 @@ async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
                 params={"part": "id,snippet", "mine": "true", "maxResults": 50},
                 headers={"Authorization": f"Bearer {access_token}"},
             )
+        if response.status_code == 401:
+            raise OAuthReauthorizationRequired("The Google authorization must be renewed.")
         if response.status_code != 200:
             raise OAuthProviderError("YouTube could not confirm the authorized channel.")
         payload = response.json()
