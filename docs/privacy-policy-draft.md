@@ -31,7 +31,7 @@ Authorized channel data is visible only to the authorizing user and people the u
 - Owner-authorized YouTube Analytics report data may be retained as needed for the user-authorized analytics service, but NextTake must verify at least every 30 days that the authorization remains active.
 - Other authorized metadata (such as video titles, creator names, descriptions and thumbnails) must be refreshed or deleted within 30 calendar days. Non-authorized public API data may not be stored longer than 30 calendar days; public Data API responses are cached for 10 minutes in Redis.
 - If authorization cannot be verified, associated stored data must be removed in accordance with YouTube policy. If a user requests deletion of stored data or deletes their account, NextTake must delete the associated data as soon as possible and within 7 calendar days.
-- Disconnecting a channel removes the local OAuth credentials and channel-linked imported analytics; NextTake also attempts Google token revocation. If revocation cannot be confirmed, users can revoke access directly in [Google Account third-party access settings](https://myaccount.google.com/permissions).
+- Disconnecting a channel removes the local OAuth credentials and channel-linked imported analytics; NextTake also attempts Google token revocation. If revocation cannot be confirmed, users can revoke access directly in [Google Account third-party access settings](https://security.google.com/settings/security/permissions).
 - Users can request account/data deletion through **[ADD SUPPORT CONTACT]**. User-requested deletion must be completed as soon as possible and within 7 calendar days under the current YouTube API Services Developer Policies.
 - Users may request access, correction, or deletion subject to applicable law.
 
@@ -50,4 +50,4 @@ We may update this notice when features or data practices change. Users will be 
 ## Provider references
 - [YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies/)
 - [Google Privacy Policy](https://policies.google.com/privacy)
-- [Google Account permissions](https://myaccount.google.com/permissions)
+- [Google Account permissions](https://security.google.com/settings/security/permissions)
