@@ -17,6 +17,7 @@ from app.models.models import (
     YouTubeOAuthConnection,
     YouTubeVideoPeriodMetric,
 )
+from app.services.youtube_service import consume_youtube_data_api_quota
 from app.services.youtube_oauth_service import (
     OAuthProviderError,
     decrypt_token,
@@ -144,6 +145,7 @@ async def _query_report(
 async def _video_metadata(access_token: str, video_ids: list[str]) -> dict[str, dict[str, Any]]:
     if not video_ids:
         return {}
+    await consume_youtube_data_api_quota("videos")
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.get(
