@@ -27,15 +27,71 @@ from app.models.models import (
 )
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
+    get_valid_access_token,
     sync_youtube_reports,
 )
-from app.services.youtube_oauth_service import OAuthProviderError
+from app.services.youtube_oauth_service import (
+    OAuthProviderError,
+    OAuthReauthorizationRequired,
+    fetch_owned_channels,
+)
 
 logger = logging.getLogger(__name__)
 LOCK_TTL_SECONDS = 6 * 60 * 60
 LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
 
 
+
+
+async def _refresh_channel_metadata_if_due(db, connection, metadata) -> None:
+    """Refresh non-statistical channel metadata before its 30-day retention window."""
+    now = datetime.now(timezone.utc)
+    refreshed_at = metadata.metadata_refreshed_at if metadata else None
+    if refreshed_at is not None:
+        if refreshed_at.tzinfo is None:
+            refreshed_at = refreshed_at.replace(tzinfo=timezone.utc)
+        if refreshed_at > now - timedelta(days=25):
+            return
+
+    try:
+        access_token = await get_valid_access_token(db, connection)
+        channels = await fetch_owned_channels(access_token)
+    except OAuthReauthorizationRequired as exc:
+        connection.status = "reauthorization_required"
+        connection.reauthorization_required_at = connection.reauthorization_required_at or now
+        await db.flush()
+        raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.") from exc
+
+    channel = next(
+        (item for item in channels if item.get("id") == connection.external_account_id),
+        None,
+    )
+    if channel is None:
+        connection.status = "reauthorization_required"
+        connection.reauthorization_required_at = connection.reauthorization_required_at or now
+        await db.flush()
+        raise ReauthorizationRequired("The authorized channel could not be confirmed. Reconnect to continue.")
+
+    snippet = channel.get("snippet") or {}
+    if metadata is None:
+        metadata = YouTubeChannelMetadata(
+            user_id=connection.user_id,
+            connection_id=connection.id,
+        )
+        db.add(metadata)
+    connection.account_name = snippet.get("title") or connection.account_name
+    thumbnails = snippet.get("thumbnails") or {}
+    thumbnail = (thumbnails.get("high") or thumbnails.get("medium") or thumbnails.get("default") or {}).get("url")
+    if thumbnail:
+        connection.account_avatar = thumbnail
+    published_at = snippet.get("publishedAt")
+    if published_at:
+        try:
+            metadata.channel_created_at = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            pass
+    metadata.metadata_refreshed_at = now
+    await db.flush()
 
 async def _sync_connection_async(connection_id: int) -> dict[str, object]:
     today = datetime.now(timezone.utc).date()
@@ -61,6 +117,15 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
             )
         )
         metadata = metadata_result.scalars().first()
+        try:
+            await _refresh_channel_metadata_if_due(db, connection, metadata)
+        except ReauthorizationRequired:
+            await db.commit()
+            return {"connection_id": connection_id, "status": "reauthorization_required"}
+        except OAuthProviderError:
+            await db.rollback()
+            logger.warning("YouTube metadata refresh failed for connection_id=%s", connection_id)
+            return {"connection_id": connection_id, "status": "provider_error"}
         if metadata and metadata.last_synced_at:
             last_sync = metadata.last_synced_at
             if last_sync.tzinfo is None:
