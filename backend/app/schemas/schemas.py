@@ -13,6 +13,8 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: str | None = None
     is_active: bool = True
+    privacy_policy_accepted_at: datetime | None = None
+    privacy_policy_version: str | None = None
     class Config:
         from_attributes = True
 
