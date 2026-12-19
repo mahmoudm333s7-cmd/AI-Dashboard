@@ -37,8 +37,8 @@ export default function LandingPage() {
       color: "#60a5fa"
     },
     {
-      title: language === "ar" ? "رؤى اختيارية بالذكاء الاصطناعي" : "Optional AI insights",
-      description: language === "ar" ? "اطلب ملخصًا مبنيًا على مؤشرات قناتك المحفوظة، عند الحاجة فقط." : "Request an interpretation grounded in your stored channel metrics, only when you choose.",
+      title: language === "ar" ? "رؤى AI بعد موافقة YouTube" : "AI insights after YouTube approval",
+      description: language === "ar" ? "سيتم تفعيلها بعد استيفاء متطلبات YouTube للمقاييس المشتقة، وتظل اختيارية." : "Enabled only after the API project meets YouTube's derived-metrics requirements; always optional.",
       icon: Brain,
       color: "#93c5fd"
     },
