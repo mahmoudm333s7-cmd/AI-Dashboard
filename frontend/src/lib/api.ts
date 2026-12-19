@@ -180,8 +180,8 @@ export interface YouTubeDailyGrowthPoint {
   views: number | null;
   subscribers_gained: number | null;
   subscribers_lost: number | null;
-  net_subscribers: number | null;
-  cumulative_net_subscriber_change: number | null;
+  net_subscribers?: number | null;
+  cumulative_net_subscriber_change?: number | null;
 }
 
 export interface YouTubeMonthlyGrowthPoint {
@@ -200,7 +200,17 @@ export interface YouTubeGrowthResponse {
   latest_available_date: string | null;
   daily: YouTubeDailyGrowthPoint[];
   monthly: YouTubeMonthlyGrowthPoint[];
+  derived_metrics_approved?: boolean;
   note: string;
+}
+
+export interface YouTubeAnalyticsCapabilities {
+  derived_metrics_approved: boolean;
+  report_timezone: string;
+}
+
+export function getYouTubeAnalyticsCapabilities(): Promise<YouTubeAnalyticsCapabilities> {
+  return apiRequest<YouTubeAnalyticsCapabilities>("/youtube/analytics/capabilities");
 }
 
 export interface YouTubeTopVideo {
