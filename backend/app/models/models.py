@@ -11,6 +11,8 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     full_name = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
+    privacy_policy_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    privacy_policy_version = Column(String(32), nullable=True)
     encrypted_ai_api_key = Column(Text, nullable=True)
 
     connections = relationship("SocialConnection", back_populates="user", cascade="all, delete-orphan")
