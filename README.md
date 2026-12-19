@@ -153,13 +153,14 @@ YouTube daily/monthly analytics use provider-defined reporting dates and timezon
 
 ## MVP launch readiness
 
-The current launch plan, five-creator beta protocol, Google verification checklist, privacy-policy draft, and backup/restore runbook are maintained under `docs/`:
+The current launch plan, five-creator beta protocol, Google verification checklist, privacy/terms drafts, backup/restore runbook, and Docker deployment guide are maintained under `docs/`:
 - `docs/nexttake-mvp-launch-plan.md`
 - `docs/beta-validation.md`
 - `docs/google-api-compliance-checklist.md`
 - `docs/privacy-policy-draft.md`
 - `docs/terms-of-service-draft.md`
 - `docs/backup-restore-runbook.md`
+- `docs/deployment-docker-compose.md`
 
 Production remains blocked until credentials, hosting, legal operator/contact details, Google verification decisions, real-channel E2E tests, and a successful restore drill are completed. A repository change cannot provision cloud infrastructure or perform a restore without the selected provider's credentials and an isolated database.
 
