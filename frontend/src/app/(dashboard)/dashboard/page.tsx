@@ -144,7 +144,7 @@ export default function DashboardPage() {
       {!loading && connections.length > 0 && !hasData && (
         <section className="rounded-2xl border border-[#3B82F6]/25 bg-[#11151D] p-7">
           <h2 className="text-lg font-bold text-white">{isArabic ? "قناتك متصلة، لكن لا توجد تقارير محفوظة بعد" : "Your channel is connected, but no reports are stored yet"}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{isArabic ? "افتح Analytics وشغّل أول مزامنة. لن نعرض أرقامًا تجريبية أو نملأ الأيام المفقودة بقيم افتراضية." : "Open Analytics and run the first sync. We never show demo numbers or fill missing report days with invented values."}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-400">{isArabic ? "تبدأ المزامنة الأولى تلقائيًا بعد ربط القناة إذا كان التفويض يسمح بالمزامنة الخلفية. إذا لم تظهر البيانات بعد قليل، افتح Analytics وشغّل المزامنة يدويًا. لن نعرض أرقامًا تجريبية." : "The first sync is queued automatically after linking when background authorization is available. If no data appears after a short wait, open Analytics and run a manual sync. We never show demo numbers."}</p>
           <Link href="/analytics" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#3B82F6] px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">
             {isArabic ? "فتح التحليلات ومزامنة البيانات" : "Open analytics & sync"} <ArrowUpRight size={15} />
           </Link>
