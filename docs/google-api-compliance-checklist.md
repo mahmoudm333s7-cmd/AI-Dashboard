@@ -7,6 +7,7 @@
 - [ ] Describe precisely what public and owner-authorized data is accessed, stored, used, and shared (including Gemini and hosting providers).
 - [ ] Explain cookies/session storage, deletion, support contact, and how to revoke Google access at https://myaccount.google.com/permissions.
 - [ ] Authorized data is visible only to the authorizing user or expressly approved agents.
+- [ ] All YouTube data views display source attribution; historical values show their actual reporting period/timezone.
 - [ ] Provide an easy in-product disconnect and data deletion flow.
 - [ ] Reconfirm tokens and delete associated API data within provider-required timelines when authorization is revoked or cannot be refreshed.
 
@@ -19,6 +20,16 @@
 - [ ] Request only the minimum required read-only scopes.
 - [ ] Add support and developer contact emails that are monitored.
 - [ ] Submit scope verification when required; do not assume a private beta bypasses provider policies.
+
+## Derived metrics and storage amendment (required before enabling AI insights or custom analytics)
+- [ ] Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until the project owner has accepted the amendment and obtained any required use-case approval.
+- [ ] In the Google support amendment flow, select the analytics/reporting use case (the current policy directs developers to Section 5: Use Cases, API Integration, and Feature Implementation → Analytics & Reporting).
+- [ ] Record the accepted amendment/approval evidence and the exact approved derived metrics and storage scope.
+- [ ] Only then enable the environment flag. Clearly label NextTake-derived metrics so they are not confused with YouTube-reported data.
+- [ ] Verify authorization at least every 30 days for retained Analytics/statistical data.
+- [ ] Refresh or delete other metadata within 30 days; complete user-requested data/account deletion within 7 calendar days.
+- [ ] Display the most up-to-date API Data and accurately label historical date ranges and the provider timezone.
+- [ ] Display YouTube Brand Features/attribution on every view that contains YouTube content or API data.
 
 ## Demonstration video
 Prepare an unlisted YouTube video in English that shows:
