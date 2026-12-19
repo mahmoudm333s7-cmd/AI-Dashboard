@@ -29,17 +29,26 @@ import { useLanguage } from "@/lib/LanguageContext";
 
 const PLATFORMS = ["youtube", "linkedin", "instagram", "facebook"] as const;
 
-function dateInputValue(value: Date): string {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+function youtubeReportDate(daysAgo = 0): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((part) => part.type === "year")?.value);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  const reportDate = new Date(Date.UTC(year, month - 1, day));
+  reportDate.setUTCDate(reportDate.getUTCDate() - daysAgo);
+  return reportDate.toISOString().slice(0, 10);
+}
+
+function shiftReportDate(value: string, days: number): string {
+  const reportDate = new Date(`${value}T12:00:00Z`);
+  reportDate.setUTCDate(reportDate.getUTCDate() + days);
+  return reportDate.toISOString().slice(0, 10);
 }
 
 function defaultStartForChannel(channelCreatedAt: string | null, endDate: string): string {
-  const maxStart = new Date(`${endDate}T00:00:00`);
-  maxStart.setDate(maxStart.getDate() - 364);
-  const boundedStart = dateInputValue(maxStart);
+  const boundedStart = shiftReportDate(endDate, -364);
   const createdDate = channelCreatedAt?.slice(0, 10);
   if (createdDate && createdDate > endDate) return endDate;
   return createdDate && createdDate > boundedStart ? createdDate : boundedStart;
@@ -65,15 +74,11 @@ export default function AnalyticsPage() {
   const [syncing, setSyncing] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const initialEnd = new Date();
-  initialEnd.setDate(initialEnd.getDate() - 3);
-  const initialEndDateRef = useRef(dateInputValue(initialEnd));
-  const latestAllowedEnd = new Date();
-  latestAllowedEnd.setDate(latestAllowedEnd.getDate() - 1);
-  const initialStart = new Date(initialEnd);
-  initialStart.setDate(initialStart.getDate() - 89);
-  const [startDate, setStartDate] = useState(dateInputValue(initialStart));
-  const [endDate, setEndDate] = useState(dateInputValue(initialEnd));
+  const initialEndDateRef = useRef(youtubeReportDate(3));
+  const latestAllowedEnd = youtubeReportDate(1);
+  const initialStart = shiftReportDate(initialEndDateRef.current, -89);
+  const [startDate, setStartDate] = useState(initialStart);
+  const [endDate, setEndDate] = useState(initialEndDateRef.current);
   const { t, dir, language } = useLanguage();
   const isArabic = language === "ar";
 
@@ -330,7 +335,7 @@ export default function AnalyticsPage() {
                 type="date"
                 value={endDate}
                 min={startDate}
-                max={dateInputValue(latestAllowedEnd)}
+                max={latestAllowedEnd}
                 onChange={(event) => setEndDate(event.target.value)}
                 className="rounded-lg border border-border bg-zinc-950 px-2 py-2 text-xs text-white"
               />
