@@ -7,6 +7,7 @@ class UserCreate(BaseModel):
     password: str
     full_name: str | None = None
     accept_privacy_policy: bool = False
+    accept_terms: bool = False
 
 class UserOut(BaseModel):
     id: int
@@ -15,6 +16,8 @@ class UserOut(BaseModel):
     is_active: bool = True
     privacy_policy_accepted_at: datetime | None = None
     privacy_policy_version: str | None = None
+    terms_accepted_at: datetime | None = None
+    terms_version: str | None = None
     class Config:
         from_attributes = True
 
