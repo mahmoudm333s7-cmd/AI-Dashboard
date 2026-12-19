@@ -22,15 +22,17 @@ Data is used only to:
 - Display the channel reports and video information requested by the channel owner.
 - Maintain the user's authorized connection and schedule owner-requested/consented report synchronization.
 - Provide user-scoped analytics views, sync history, troubleshooting, and account security.
-- Generate an optional AI insight only after the user explicitly requests it. The AI provider receives a minimized set of report facts required for that request; OAuth credentials are never sent to the AI provider.
+- Generate an optional AI insight only after the user explicitly requests it and only after the API project has accepted the required YouTube analytics/derived-metrics policy amendment. The AI provider receives a minimized set of report facts required for that request; OAuth credentials are never sent to the AI provider.
 
 Authorized channel data is visible only to the authorizing user and people the user expressly authorizes. NextTake does not sell YouTube API data or use it for advertising profiling. It does not combine YouTube API data with another platform's data to create cross-platform scores.
 
 ## Storage, retention, deletion, and revocation
 - OAuth credentials are encrypted at rest and access is restricted to backend services.
-- YouTube API data is retained only as needed to provide the product, subject to YouTube API Services policies and applicable law. Any provider-required refresh/deletion cycle will be implemented before public release.
+- Owner-authorized YouTube Analytics report data may be retained as needed for the user-authorized analytics service, but NextTake must verify at least every 30 days that the authorization remains active.
+- Other authorized metadata (such as video titles, creator names, descriptions and thumbnails) must be refreshed or deleted within 30 calendar days. Non-authorized public API data may not be stored longer than 30 calendar days; public Data API responses are cached for 10 minutes in Redis.
+- If authorization cannot be verified, associated stored data must be removed in accordance with YouTube policy. If a user requests deletion of stored data or deletes their account, NextTake must delete the associated data as soon as possible and within 7 calendar days.
 - Disconnecting a channel removes the local OAuth credentials and channel-linked imported analytics; NextTake also attempts Google token revocation. If revocation cannot be confirmed, users can revoke access directly in [Google Account third-party access settings](https://myaccount.google.com/permissions).
-- Users can request account/data deletion through **[ADD SUPPORT CONTACT]**. Deletion workflows must complete within the provider-required timeframe; YouTube's published guidance requires deletion within 30 days when authorization cannot be verified or a user requests deletion.
+- Users can request account/data deletion through **[ADD SUPPORT CONTACT]**. User-requested deletion must be completed as soon as possible and within 7 calendar days under the current YouTube API Services Developer Policies.
 - Users may request access, correction, or deletion subject to applicable law.
 
 ## Sharing and service providers
