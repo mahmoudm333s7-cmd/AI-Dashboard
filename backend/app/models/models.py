@@ -138,6 +138,7 @@ class YouTubeChannelMetadata(Base):
     connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     channel_created_at = Column(DateTime(timezone=True), nullable=True)
     last_synced_at = Column(DateTime(timezone=True), nullable=True)
+    metadata_refreshed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
