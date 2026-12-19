@@ -20,6 +20,7 @@ from app.models.models import (
 from app.services.youtube_service import consume_youtube_data_api_quota
 from app.services.youtube_oauth_service import (
     OAuthProviderError,
+    OAuthReauthorizationRequired,
     decrypt_token,
     encrypt_token,
     refresh_access_token,
@@ -62,6 +63,7 @@ async def get_valid_access_token(
 
     if not connection.refresh_token_encrypted:
         connection.status = "reauthorization_required"
+        connection.reauthorization_required_at = connection.reauthorization_required_at or now
         await db.flush()
         raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.")
 
@@ -70,6 +72,11 @@ async def get_valid_access_token(
         refreshed = await refresh_access_token(refresh_token)
         access_token = refreshed["access_token"]
         expires_in = max(0, int(refreshed.get("expires_in", 3600)))
+    except OAuthReauthorizationRequired as exc:
+        connection.status = "reauthorization_required"
+        connection.reauthorization_required_at = connection.reauthorization_required_at or now
+        await db.flush()
+        raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.") from exc
     except (ValueError, RuntimeError, TypeError, OAuthProviderError) as exc:
         raise OAuthProviderError("Could not refresh the YouTube authorization.") from exc
 
@@ -78,6 +85,7 @@ async def get_valid_access_token(
         connection.refresh_token_encrypted = encrypt_token(refreshed["refresh_token"])
     connection.token_expires_at = now + timedelta(seconds=expires_in)
     connection.status = "active"
+    connection.reauthorization_required_at = None
     await db.flush()
     return access_token
 
@@ -108,6 +116,8 @@ async def _query_report(
                     params=query,
                     headers={"Authorization": f"Bearer {access_token}"},
                 )
+            if response.status_code == 401:
+                raise ReauthorizationRequired("Reconnect this YouTube channel to continue syncing.")
             if response.status_code != 200:
                 raise OAuthProviderError("YouTube Analytics rejected the report request.")
             payload = response.json()
