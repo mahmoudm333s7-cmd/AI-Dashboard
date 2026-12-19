@@ -19,6 +19,9 @@ from app.core.database import AsyncSessionLocal, engine
 from app.models.models import (
     YouTubeChannelMetadata,
     YouTubeOAuthConnection,
+    YouTubeDailyAnalytics,
+    YouTubeVideoPeriodMetric,
+    YouTubeAIInsight,
     YouTubeSyncRun,
     SecurityAuditEvent,
 )
@@ -119,6 +122,7 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
             failed_run = await db.get(YouTubeSyncRun, run.id)
             if connection:
                 connection.status = "reauthorization_required"
+                connection.reauthorization_required_at = connection.reauthorization_required_at or datetime.now(timezone.utc)
             if failed_run:
                 failed_run.status = "reauthorization_required"
                 failed_run.error_code = "reauthorization_required"
@@ -225,3 +229,54 @@ async def _purge_expired_security_audit_events_async() -> dict[str, int]:
     finally:
         # Celery invokes each task in its own asyncio.run() loop.
         await engine.dispose()
+
+@shared_task(
+    name="app.workers.youtube_sync_tasks.purge_unverified_youtube_data",
+    autoretry_for=(redis.RedisError,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 3},
+)
+def purge_unverified_youtube_data() -> dict[str, int]:
+    """Delete owner data when authorization has remained unverifiable for 30 days."""
+    return asyncio.run(_purge_unverified_youtube_data_async())
+
+
+async def _purge_unverified_youtube_data_async() -> dict[str, int]:
+    cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+    try:
+        async with AsyncSessionLocal() as db:
+            rows = await db.execute(
+                select(YouTubeOAuthConnection.id).where(
+                    YouTubeOAuthConnection.platform == "youtube",
+                    YouTubeOAuthConnection.status == "reauthorization_required",
+                    YouTubeOAuthConnection.reauthorization_required_at.is_not(None),
+                    YouTubeOAuthConnection.reauthorization_required_at <= cutoff,
+                )
+            )
+            connection_ids = list(rows.scalars().all())
+            if not connection_ids:
+                return {"connections_purged": 0, "daily_rows": 0, "video_rows": 0, "insights": 0}
+
+            daily = await db.execute(delete(YouTubeDailyAnalytics).where(YouTubeDailyAnalytics.connection_id.in_(connection_ids)))
+            videos = await db.execute(delete(YouTubeVideoPeriodMetric).where(YouTubeVideoPeriodMetric.connection_id.in_(connection_ids)))
+            insights = await db.execute(delete(YouTubeAIInsight).where(YouTubeAIInsight.connection_id.in_(connection_ids)))
+            await db.execute(delete(YouTubeChannelMetadata).where(YouTubeChannelMetadata.connection_id.in_(connection_ids)))
+            connections = await db.execute(
+                select(YouTubeOAuthConnection).where(YouTubeOAuthConnection.id.in_(connection_ids))
+            )
+            for connection in connections.scalars().all():
+                # Keep the connection shell so the owner sees that reconnection is needed,
+                # but remove stale credentials and all imported YouTube API data.
+                connection.access_token_encrypted = ""
+                connection.refresh_token_encrypted = None
+                connection.token_expires_at = None
+            await db.commit()
+            return {
+                "connections_purged": len(connection_ids),
+                "daily_rows": daily.rowcount or 0,
+                "video_rows": videos.rowcount or 0,
+                "insights": insights.rowcount or 0,
+            }
+    finally:
+        await engine.dispose()
+
