@@ -76,6 +76,16 @@ async def get_current_user(
     user = result.scalars().first()
     if user is None or not getattr(user, "is_active", True):
         raise credentials_exception
+    policy_exempt_paths = {
+        "/api/v1/auth/me",
+        "/api/v1/auth/accept-policy",
+        "/api/v1/auth/logout",
+    }
+    if request.url.path not in policy_exempt_paths and user.privacy_policy_version != PRIVACY_POLICY_VERSION:
+        raise HTTPException(
+            status_code=403,
+            detail="Please review and accept the current NextTake Privacy Policy before using the service.",
+        )
     return user
 
 
@@ -154,3 +164,18 @@ async def logout(request: Request, response: Response, current_user: User = Depe
 @router.get("/me", response_model=UserOut)
 async def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.post("/accept-policy")
+async def accept_current_privacy_policy(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.privacy_policy_accepted_at = datetime.now(timezone.utc)
+    current_user.privacy_policy_version = PRIVACY_POLICY_VERSION
+    await db.commit()
+    return {
+        "accepted": True,
+        "policy_version": PRIVACY_POLICY_VERSION,
+        "accepted_at": current_user.privacy_policy_accepted_at,
+    }
