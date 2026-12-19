@@ -170,6 +170,7 @@ Production remains blocked until credentials, hosting, legal operator/contact de
 - Complete five observed creator sessions and resolve all P0/P1 findings.
 - Verify backup restore into an isolated database and test OAuth encryption-key recovery.
 - Validate provider quotas against live Google Cloud / Gemini project limits; app-side caps are conservative safeguards, not a replacement for provider quotas.
+- Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until the YouTube analytics/derived-metrics policy amendment is accepted for the project. Raw daily API values remain available; custom aggregates/statistics and AI insights based on YouTube API data stay disabled until then.
 - Run production E2E, tenant-isolation, revocation, failure-mode, and mobile tests.
 - Configure monitoring, alerting, incident response, and a deletion/revocation workflow.
 
