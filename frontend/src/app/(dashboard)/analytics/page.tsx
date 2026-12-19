@@ -12,6 +12,7 @@ import {
   getYouTubeGrowth,
   getYouTubeTopVideos,
   getYouTubeVideoStatistics,
+  getYouTubeAnalyticsCapabilities,
   getSavedYouTubeAIInsight,
   generateYouTubeAIInsight,
   listYouTubeOAuthConnections,
@@ -56,6 +57,7 @@ export default function AnalyticsPage() {
   const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
   const [topVideos, setTopVideos] = useState<YouTubeTopVideo[]>([]);
   const [videoStatistics, setVideoStatistics] = useState<YouTubeVideoStatistics | null>(null);
+  const [derivedMetricsApproved, setDerivedMetricsApproved] = useState(false);
   const [aiInsight, setAiInsight] = useState<YouTubeAIInsightRecord | null>(null);
   const [generatingAiInsight, setGeneratingAiInsight] = useState(false);
   const [aiInsightError, setAiInsightError] = useState<string | null>(null);
@@ -74,6 +76,14 @@ export default function AnalyticsPage() {
   const [endDate, setEndDate] = useState(dateInputValue(initialEnd));
   const { t, dir, language } = useLanguage();
   const isArabic = language === "ar";
+
+  useEffect(() => {
+    let cancelled = false;
+    getYouTubeAnalyticsCapabilities()
+      .then((capabilities) => { if (!cancelled) setDerivedMetricsApproved(capabilities.derived_metrics_approved); })
+      .catch(() => { if (!cancelled) setDerivedMetricsApproved(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const fetchInsights = useCallback(async () => {
     setLoading(true);
@@ -127,21 +137,28 @@ export default function AnalyticsPage() {
     setOwnerLoading(true);
     setOwnerError(null);
     try {
-      const savedInsightRequest = getSavedYouTubeAIInsight(selectedConnectionId, startDate, endDate)
-        .catch((err) => {
-          if (err instanceof ApiError && err.status === 404) return null;
-          throw err;
-        });
-      const [growthResult, videoResult, statisticsResult, savedInsight] = await Promise.all([
+      const [growthResult, videoResult] = await Promise.all([
         getYouTubeGrowth(selectedConnectionId, startDate, endDate),
         getYouTubeTopVideos(selectedConnectionId, startDate, endDate),
-        getYouTubeVideoStatistics(selectedConnectionId, startDate, endDate),
-        savedInsightRequest,
       ]);
       setGrowth(growthResult);
       setTopVideos(videoResult.videos);
-      setVideoStatistics(statisticsResult);
-      setAiInsight(savedInsight);
+      if (derivedMetricsApproved) {
+        const savedInsightRequest = getSavedYouTubeAIInsight(selectedConnectionId, startDate, endDate)
+          .catch((err) => {
+            if (err instanceof ApiError && err.status === 404) return null;
+            throw err;
+          });
+        const [statisticsResult, savedInsight] = await Promise.all([
+          getYouTubeVideoStatistics(selectedConnectionId, startDate, endDate),
+          savedInsightRequest,
+        ]);
+        setVideoStatistics(statisticsResult);
+        setAiInsight(savedInsight);
+      } else {
+        setVideoStatistics(null);
+        setAiInsight(null);
+      }
     } catch (err) {
       setOwnerError(err instanceof ApiError ? err.message : t.errorTitle);
       setGrowth(null);
@@ -151,7 +168,7 @@ export default function AnalyticsPage() {
     } finally {
       setOwnerLoading(false);
     }
-  }, [selectedConnectionId, startDate, endDate, t.errorTitle]);
+  }, [selectedConnectionId, startDate, endDate, t.errorTitle, derivedMetricsApproved]);
 
   useEffect(() => {
     void loadOwnerAnalytics();
@@ -178,7 +195,7 @@ export default function AnalyticsPage() {
   };
 
   const generateAiInsight = async () => {
-    if (selectedConnectionId === null) return;
+    if (selectedConnectionId === null || !derivedMetricsApproved) return;
     setGeneratingAiInsight(true);
     setAiInsightError(null);
     try {
@@ -398,7 +415,7 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
                   <div className="rounded-xl border border-border bg-zinc-950/40 p-4 space-y-3">
-                    <h3 className="text-sm font-bold text-white">{isArabic ? "التغير التراكمي في صافي المشتركين" : "Cumulative net subscriber change"}</h3>
+                    <h3 className="text-sm font-bold text-white">{isArabic ? "المشتركون المكتسبون والمفقودون يوميًا" : "Daily subscribers gained and lost"}</h3>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={growth.daily}>
@@ -406,19 +423,20 @@ export default function AnalyticsPage() {
                           <XAxis dataKey="date" tick={{ fill: "#a1a1aa", fontSize: 10 }} minTickGap={28} />
                           <YAxis tick={{ fill: "#a1a1aa", fontSize: 10 }} />
                           <Tooltip contentStyle={{ background: "#09090b", border: "1px solid #3f3f46", borderRadius: 10 }} />
-                          <Line type="monotone" dataKey="cumulative_net_subscriber_change" stroke="#39ff14" strokeWidth={2} dot={false} connectNulls={false} />
+                          <Line type="monotone" dataKey="subscribers_gained" name={isArabic ? "مكتسبون" : "Gained"} stroke="#3B82F6" strokeWidth={2} dot={false} connectNulls={false} />
+                          <Line type="monotone" dataKey="subscribers_lost" name={isArabic ? "مفقودون" : "Lost"} stroke="#F59E0B" strokeWidth={2} dot={false} connectNulls={false} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
                     <p className="text-[10px] text-zinc-500">
                       {isArabic
-                        ? "هذا صافي التغير منذ أول يوم في الفترة المحددة، وليس إجمالي عدد المشتركين. يتوقف الخط عند فجوات بيانات المشتركين."
-                        : "This is net change since the first date in the selected range, not the channel's total subscriber count. The line stops at subscriber-data gaps."}
+                        ? "هذه قيم يومية خام كما وردت من YouTube Analytics، وليست صافي تغير أو إجماليًا محسوبًا."
+                        : "These are raw daily values returned by YouTube Analytics, not a calculated net change or total."}
                     </p>
                   </div>
                 </div>
 
-                {videoStatistics && videoStatistics.sample_size > 0 && (
+                {derivedMetricsApproved && videoStatistics && videoStatistics.sample_size > 0 && (
                   <div className="space-y-3">
                     <div>
                       <h3 className="text-sm font-bold text-white">{isArabic ? "الملخص الإحصائي للفيديوهات" : "Video sample statistics"}</h3>
@@ -443,7 +461,7 @@ export default function AnalyticsPage() {
                   </div>
                 )}
 
-                <div className="space-y-3">
+                {derivedMetricsApproved && <div className="space-y-3">
                   <h3 className="text-sm font-bold text-white">{isArabic ? "ملخص النمو الشهري" : "Monthly growth summary"}</h3>
                   <div className="overflow-x-auto rounded-xl border border-border">
                     <table className="w-full text-xs text-left">
@@ -469,11 +487,11 @@ export default function AnalyticsPage() {
                       </tbody>
                     </table>
                   </div>
-                </div>
+                </div>}
               </>
             )}
 
-            <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-4">
+            {derivedMetricsApproved ? <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white">{isArabic ? "رؤى الذكاء الاصطناعي" : "AI insights"}</h3>
@@ -527,7 +545,11 @@ export default function AnalyticsPage() {
                   </p>
                 </div>
               )}
-            </div>
+            </div> : <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 space-y-2">
+              <h3 className="text-sm font-bold text-amber-200">{isArabic ? "التحليلات المشتقة ورؤى AI متوقفة مؤقتًا" : "Derived analytics and AI insights are paused"}</h3>
+              <p className="text-xs leading-6 text-slate-400">{isArabic ? "سيتم تفعيل التجميعات والمؤشرات المشتقة ورؤى AI بعد قبول متطلبات YouTube الخاصة بتحليلات واشتقاق المقاييس لهذا المشروع. حتى ذلك الحين نعرض بيانات YouTube الخام فقط." : "Aggregations, custom statistics, and AI insights will be enabled only after this API project accepts YouTube's analytics and derived-metrics policy amendment. Until then, NextTake displays raw YouTube metrics only."}</p>
+              <a href="https://developers.google.com/youtube/terms/derived-metrics-policy" target="_blank" rel="noreferrer" className="text-xs font-semibold text-blue-400 underline">{isArabic ? "مراجعة سياسة YouTube للمقاييس المشتقة" : "Review YouTube derived-metrics policy"}</a>
+            </div>}
 
             <div className="space-y-3">
               <h3 className="text-sm font-bold text-white">{isArabic ? "أكثر الفيديوهات مشاهدة في الفترة المحددة" : "Top videos in the selected period"}</h3>
