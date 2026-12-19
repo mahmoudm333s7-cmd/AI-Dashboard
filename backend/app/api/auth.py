@@ -15,6 +15,7 @@ from app.schemas.schemas import UserCreate, UserOut
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 PRIVACY_POLICY_VERSION = "2026-12-20-v1"
+TERMS_VERSION = "2026-12-20-v1"
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 ACCESS_COOKIE = "access_token"
 CSRF_COOKIE = "csrf_token"
@@ -81,7 +82,10 @@ async def get_current_user(
         "/api/v1/auth/accept-policy",
         "/api/v1/auth/logout",
     }
-    if request.url.path not in policy_exempt_paths and user.privacy_policy_version != PRIVACY_POLICY_VERSION:
+    if request.url.path not in policy_exempt_paths and (
+        user.privacy_policy_version != PRIVACY_POLICY_VERSION
+        or user.terms_version != TERMS_VERSION
+    ):
         raise HTTPException(
             status_code=403,
             detail="Please review and accept the current NextTake Privacy Policy before using the service.",
@@ -92,7 +96,7 @@ async def get_current_user(
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(request: Request, user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     _validate_browser_csrf(request)
-    if not user_in.accept_privacy_policy:
+    if not user_in.accept_privacy_policy or not user_in.accept_terms:
         raise HTTPException(status_code=400, detail="You must accept the NextTake Privacy Policy before creating an account.")
     result = await db.execute(select(User).filter(User.email == user_in.email))
     existing_user = result.scalars().first()
@@ -104,6 +108,8 @@ async def register(request: Request, user_in: UserCreate, db: AsyncSession = Dep
         full_name=user_in.full_name,
         privacy_policy_accepted_at=datetime.now(timezone.utc),
         privacy_policy_version=PRIVACY_POLICY_VERSION,
+        terms_accepted_at=datetime.now(timezone.utc),
+        terms_version=TERMS_VERSION,
     )
     db.add(db_user)
     await db.flush()
@@ -173,9 +179,12 @@ async def accept_current_privacy_policy(
 ):
     current_user.privacy_policy_accepted_at = datetime.now(timezone.utc)
     current_user.privacy_policy_version = PRIVACY_POLICY_VERSION
+    current_user.terms_accepted_at = datetime.now(timezone.utc)
+    current_user.terms_version = TERMS_VERSION
     await db.commit()
     return {
         "accepted": True,
         "policy_version": PRIVACY_POLICY_VERSION,
+        "terms_version": TERMS_VERSION,
         "accepted_at": current_user.privacy_policy_accepted_at,
     }
