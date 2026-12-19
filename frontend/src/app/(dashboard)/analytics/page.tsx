@@ -239,6 +239,7 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-3xl font-extrabold text-white tracking-tight">{t.analyticsTitle}</h1>
           <p className="text-sm text-zinc-400 mt-1">{t.analyticsSubtitle}</p>
+          <p className="mt-2 text-[10px] text-slate-500">{isArabic ? "تواريخ تقارير YouTube Analytics بتوقيت المحيط الهادئ (PT) كما يحددها مزود البيانات؛ أوقات التحديث حسب توقيت جهازك." : "YouTube Analytics report dates use provider-defined Pacific Time (PT); refresh timestamps use your device timezone."}</p>
         </div>
 
         <div className="flex gap-1.5 p-1 rounded-xl bg-zinc-900 border border-border h-fit">
