@@ -343,15 +343,14 @@ async def _purge_unverified_youtube_data_async() -> dict[str, int]:
             videos = await db.execute(delete(YouTubeVideoPeriodMetric).where(YouTubeVideoPeriodMetric.connection_id.in_(connection_ids)))
             insights = await db.execute(delete(YouTubeAIInsight).where(YouTubeAIInsight.connection_id.in_(connection_ids)))
             await db.execute(delete(YouTubeChannelMetadata).where(YouTubeChannelMetadata.connection_id.in_(connection_ids)))
+            await db.execute(delete(YouTubeSyncRun).where(YouTubeSyncRun.connection_id.in_(connection_ids)))
             connections = await db.execute(
                 select(YouTubeOAuthConnection).where(YouTubeOAuthConnection.id.in_(connection_ids))
             )
             for connection in connections.scalars().all():
-                # Keep the connection shell so the owner sees that reconnection is needed,
-                # but remove stale credentials and all imported YouTube API data.
-                connection.access_token_encrypted = ""
-                connection.refresh_token_encrypted = None
-                connection.token_expires_at = None
+                # Delete the connection itself so no stale YouTube identifiers,
+                # profile metadata, or OAuth credentials remain after the retention window.
+                await db.delete(connection)
             await db.commit()
             return {
                 "connections_purged": len(connection_ids),
