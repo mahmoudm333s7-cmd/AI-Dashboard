@@ -1,4 +1,4 @@
-# AI Dashboard — Social Analytics Foundation
+# NextTake — YouTube Creator Analytics
 
 A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube channel exploration into a read-only, multi-user social analytics platform.
 
@@ -35,7 +35,7 @@ Public Data API counters are not YouTube Studio analytics. The application does 
 - Sign-out control.
 - Each protected backend endpoint must scope data to the authenticated user.
 
-The current browser token storage uses localStorage for this MVP. Before production, migrate to secure HttpOnly cookies and add session hardening.
+Browser authentication uses HttpOnly session cookies with a CSRF double-submit token. Production still requires HTTPS, exact-origin CORS, secure cookie configuration, and live end-to-end verification.
 
 ### Owner-authorized YouTube linking
 - Google OAuth authorization-code flow.
@@ -151,16 +151,26 @@ The public Data API cache is process-local, defaults to 10 minutes, and is not a
 
 YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
-## Production gaps
+## MVP launch readiness
 
-- Configure and verify Google OAuth credentials and redirect URIs.
-- Replace localStorage JWT storage with secure HttpOnly cookies.
-- Add Alembic migrations; the current startup `create_all` behavior is for development, not production schema evolution.
-- Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
-- Add scheduled ingestion, automatic multi-year backfill, and migration tooling. Manual sync and growth charts are implemented but still need provider-credential testing.
-- Complete Google OAuth verification and review each provider's developer policies.
-- AI insights are opt-in only, require a server-side GEMINI_API_KEY, and are limited to three requests per user per 24 hours. Disclose provider usage/cost before the user clicks Generate.
-- Add full API rate limiting, sync locks, and audit coverage before public launch.
+The current launch plan, five-creator beta protocol, Google verification checklist, privacy-policy draft, and backup/restore runbook are maintained under `docs/`:
+- `docs/nexttake-mvp-launch-plan.md`
+- `docs/beta-validation.md`
+- `docs/google-api-compliance-checklist.md`
+- `docs/privacy-policy-draft.md`
+- `docs/backup-restore-runbook.md`
+
+Production remains blocked until credentials, hosting, legal operator/contact details, Google verification decisions, real-channel E2E tests, and a successful restore drill are completed. A repository change cannot provision cloud infrastructure or perform a restore without the selected provider's credentials and an isolated database.
+
+## Production gaps
+- Provision and verify the production frontend, API, PostgreSQL, Redis, Celery worker and one Celery Beat scheduler.
+- Configure Google OAuth credentials, production redirect URIs, verified branding, and any required scope review.
+- Publish a reviewed Privacy Policy and Terms page, replace all legal/support placeholders, and require recorded user acceptance before API features are enabled.
+- Complete five observed creator sessions and resolve all P0/P1 findings.
+- Verify backup restore into an isolated database and test OAuth encryption-key recovery.
+- Validate provider quotas against live Google Cloud / Gemini project limits; app-side caps are conservative safeguards, not a replacement for provider quotas.
+- Run production E2E, tenant-isolation, revocation, failure-mode, and mobile tests.
+- Configure monitoring, alerting, incident response, and a deletion/revocation workflow.
 
 ## Platform data policy
 
