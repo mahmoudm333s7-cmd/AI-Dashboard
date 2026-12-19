@@ -47,4 +47,12 @@ bash scripts/backup-postgres.sh
 bash scripts/restore-drill.sh /var/backups/nexttake/nexttake-YYYYMMDDTHHMMSSZ.dump.gpg
 ```
 
+For a daily 02:00 UTC host cron schedule, add a line like the following after replacing the repository path and secret-file location:
+
+```cron
+0 2 * * * BACKUP_PASSPHRASE_FILE=/root/.secrets/nexttake-backup-passphrase BACKUP_DIR=/var/backups/nexttake /bin/bash /opt/nexttake/scripts/backup-postgres.sh >> /var/log/nexttake-backup.log 2>&1
+```
+
+Monitor the cron result and disk space, and copy encrypted backup files plus their checksums to off-site storage. A local-only backup is not sufficient for disaster recovery.
+
 A successful script exit is not the final sign-off by itself. Compare the restored Alembic revision, table counts and representative user/connection/report counts with the source backup, then record the drill date and result. Repeat after material schema/backup changes. Do not claim backups are tested until an actual restore has passed.
