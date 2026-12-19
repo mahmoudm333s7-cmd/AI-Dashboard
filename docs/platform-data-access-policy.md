@@ -10,7 +10,7 @@ NextTake does not bypass access controls, scrape private pages, collect YouTube 
 ## YouTube API Services disclosure
 NextTake uses YouTube API Services, including YouTube Data API v3 and YouTube Analytics API. Users must be shown and agree to the published Privacy Policy before accessing YouTube API features. The published policy must link the [YouTube Terms of Service](https://www.youtube.com/t/terms) and [Google Privacy Policy](https://policies.google.com/privacy), and be accessible from the app at all times.
 
-The published policy must clearly describe all data accessed, collected, stored, used, and shared; the purposes for each use; cookie/device storage; retention; user deletion; support contact; and how to revoke Google access at https://myaccount.google.com/permissions. See [privacy-policy-draft.md](privacy-policy-draft.md). That draft is not publication-ready until legal operator and monitored contact placeholders are completed and reviewed.
+The published policy must clearly describe all data accessed, collected, stored, used, and shared; the purposes for each use; cookie/device storage; retention; user deletion; support contact; and how to revoke Google access at https://security.google.com/settings/security/permissions. See [privacy-policy-draft.md](privacy-policy-draft.md). That draft is not publication-ready until legal operator and monitored contact placeholders are completed and reviewed.
 
 ## API keys are not owner consent
 A YouTube Data API key identifies the Google Cloud project and enables quota-accounted access to public Data API resources. It does not prove that a channel owner authorized NextTake and does not unlock private YouTube Studio analytics.
@@ -50,7 +50,7 @@ AI processing is separate from provider authorization. It is optional, requires 
 - OAuth tokens and PKCE verifiers are encrypted at rest with a server-only Fernet key.
 - Verify owner authorization at least every 30 days for stored YouTube Analytics/statistical data. Refresh or delete other authorized metadata within 30 calendar days; do not retain non-authorized public API data longer than 30 calendar days.
 - On disconnect, delete local OAuth credentials and associated imported analytics, then attempt provider revocation.
-- Users can revoke access directly in [Google Account permissions](https://myaccount.google.com/permissions).
+- Users can revoke access directly in [Google Account permissions](https://security.google.com/settings/security/permissions).
 - User-requested deletion of stored API data or account data must be completed as soon as possible and within 7 calendar days. If authorization cannot be verified at the required 30-day check, delete associated data in accordance with the Developer Policies.
 - Keep a monitored support/privacy contact in the published policy.
 
