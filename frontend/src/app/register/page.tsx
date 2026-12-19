@@ -28,7 +28,7 @@ export default function RegisterPage() {
     try {
       await apiRequest("/auth/register", {
         method: "POST",
-        body: JSON.stringify({ full_name: fullName || null, email, password, accept_privacy_policy: acceptedPolicy }),
+        body: JSON.stringify({ full_name: fullName || null, email, password, accept_privacy_policy: acceptedPolicy, accept_terms: acceptedPolicy }),
       });
       const body = new URLSearchParams({ username: email, password });
       await apiRequest<{ authenticated: boolean }>("/auth/login", {
