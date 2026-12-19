@@ -122,6 +122,7 @@ class YouTubeOAuthConnection(Base):
     token_expires_at = Column(DateTime(timezone=True), nullable=True)
     granted_scopes = Column(Text, nullable=False, default="")
     status = Column(String(32), nullable=False, default="active")
+    reauthorization_required_at = Column(DateTime(timezone=True), nullable=True)
     connected_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
