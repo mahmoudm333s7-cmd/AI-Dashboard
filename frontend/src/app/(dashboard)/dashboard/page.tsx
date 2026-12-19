@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Activity, AlertTriangle, ArrowUpRight, BarChart3, Eye, RefreshCw, Users } from "lucide-react";
+import { Youtube } from "@/components/BrandIcons";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import {
