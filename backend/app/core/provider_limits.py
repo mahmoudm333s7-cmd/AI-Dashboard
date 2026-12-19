@@ -63,6 +63,8 @@ async def enforce_gemini_budget(user_id: int) -> None:
 
 async def enforce_youtube_user_budget(user_id: int) -> None:
     """Limit authenticated public-YouTube lookups per user before they reach the provider."""
+    if not settings.YOUTUBE_API_KEY:
+        raise HTTPException(status_code=503, detail="YouTube Data API is not configured on this deployment.")
     now = int(time.time())
     minute_bucket = now // 60
     day_bucket = now // 86400
