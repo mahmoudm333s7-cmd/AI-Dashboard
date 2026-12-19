@@ -6,7 +6,7 @@ from typing import List
 INSECURE_SECRET_KEYS = {"", "change-me", "changeme", "supersecretkey", "secret"}
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Mahmoud Khalaf-Allah Dashboard"
+    PROJECT_NAME: str = "NextTake"
     API_V1_STR: str = "/api/v1"
 
     # =========================
