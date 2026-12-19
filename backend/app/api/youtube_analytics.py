@@ -454,9 +454,9 @@ async def get_saved_ai_insight(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _owned_connection(db, current_user.id, connection_id)
     if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
         raise HTTPException(status_code=403, detail="AI insights based on YouTube API data are disabled until the YouTube analytics policy amendment is accepted for this API project.")
-    await _owned_connection(db, current_user.id, connection_id)
     result = await db.execute(
         select(YouTubeAIInsight).where(
             YouTubeAIInsight.connection_id == connection_id,
