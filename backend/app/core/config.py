@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     YOUTUBE_CACHE_TTL_SECONDS: int = 600
     # App-side safety ceiling; keep below the project's currently approved Google quota.
     YOUTUBE_DAILY_QUOTA_BUDGET: int = 8000
+    YOUTUBE_USER_PER_MINUTE_LIMIT: int = 5
+    YOUTUBE_USER_DAILY_LIMIT: int = 100
     # Enable only after the YouTube analytics/derived-metrics policy amendment is accepted for this API project.
     YOUTUBE_DERIVED_METRICS_APPROVED: bool = False
 
