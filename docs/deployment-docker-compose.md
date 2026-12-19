@@ -16,11 +16,12 @@ PostgreSQL and Redis are internal-only and are not published to the host. Caddy 
 ## Before starting
 1. Provision a Linux VPS and install Docker Engine + Compose plugin.
 2. Point the domain's A/AAAA records to the VPS and allow inbound TCP 80/443 (and UDP 443 if desired).
-3. Copy `.env.production.example` to `.env.production` and replace every placeholder. Use strong URL-safe passwords.
-4. Generate `SECRET_KEY` and `OAUTH_TOKEN_ENCRYPTION_KEY`; store both in a password manager/secret vault and back up the encryption key separately.
-5. Configure Google Cloud OAuth with the exact callback `https://YOUR_DOMAIN/api/v1/oauth/youtube/callback`; set the production domain, privacy and terms URLs, consent screen, and required scopes.
-6. Verify the configured quota ceilings against the actual Google Cloud and AI Studio quotas. The included limits are application safeguards, not provider-granted quota.
-7. Complete the Privacy Policy / Terms placeholders and legal review before inviting non-team users.
+3. Copy `.env.production.example` to `.env.production` and replace the domain, infrastructure passwords, and Caddy email. Use strong URL-safe passwords.
+4. Copy `.env.backend.production.example` to `.env.backend.production` and add the backend secrets (OAuth, Gemini, YouTube, encryption keys). Keep both files out of Git.
+5. Generate `SECRET_KEY` and `OAUTH_TOKEN_ENCRYPTION_KEY`; store both in a password manager/secret vault and back up the encryption key separately.
+6. Configure Google Cloud OAuth with the exact callback `https://YOUR_DOMAIN/api/v1/oauth/youtube/callback`; set the production domain, privacy and terms URLs, consent screen, and required scopes.
+7. Verify the configured quota ceilings against the actual Google Cloud and AI Studio quotas. The included limits are application safeguards, not provider-granted quota.
+8. Complete the Privacy Policy / Terms placeholders and legal review before inviting non-team users.
 
 ## Start
 ```bash
