@@ -158,6 +158,7 @@ The current launch plan, five-creator beta protocol, Google verification checkli
 - `docs/beta-validation.md`
 - `docs/google-api-compliance-checklist.md`
 - `docs/privacy-policy-draft.md`
+- `docs/terms-of-service-draft.md`
 - `docs/backup-restore-runbook.md`
 
 Production remains blocked until credentials, hosting, legal operator/contact details, Google verification decisions, real-channel E2E tests, and a successful restore drill are completed. A repository change cannot provision cloud infrastructure or perform a restore without the selected provider's credentials and an isolated database.
