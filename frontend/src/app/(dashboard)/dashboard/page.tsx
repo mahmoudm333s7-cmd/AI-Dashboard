@@ -30,7 +30,7 @@ function dateLabel(value: string, language: "ar" | "en"): string {
 }
 
 export default function DashboardPage() {
-  const { t, dir, language } = useLanguage();
+  const { dir, language } = useLanguage();
   const [connections, setConnections] = useState<YouTubeOAuthConnection[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
@@ -72,7 +72,7 @@ export default function DashboardPage() {
   }, [loadOverview]);
 
   const points = useMemo(() => growth?.daily.slice(-28) ?? [], [growth]);
-  const hasData = points.length > 0;
+  const hasData = points.some((point) => point.views !== null || point.subscribers_gained !== null || point.subscribers_lost !== null);
   const sumMetric = (key: "views" | "subscribers_gained" | "subscribers_lost") => {
     const values = points.map((point) => point[key]).filter((value): value is number => value !== null);
     return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
