@@ -23,7 +23,7 @@ For private channel analytics, the owner completes Google's OAuth 2.0 consent fl
 - Enforce tenant ownership on every read, update, export, and delete operation.
 - Record source, access mode (public or owner-authorized), observation time, and last successful sync.
 - Show missing values as unavailable, not zero; disclose sample sizes, date ranges, source timezone, and freshness.
-- Respect provider quotas, API terms, retention requirements, and deletion/revocation requests.
+- Respect provider quotas, API terms, retention requirements, and deletion/revocation requests. User-requested deletion must be completed as soon as possible and within 7 calendar days.
 - Never manufacture historical points. Show the earliest available provider observation and disclose gaps.
 - Authorized channel data must be visible only to the authorizing user or agents expressly approved by that user.
 
@@ -37,15 +37,21 @@ Use server-side OAuth 2.0 authorization-code flow. Request the minimum read-only
 ## Report timezone
 YouTube Analytics API daily and monthly report periods are defined by YouTube as Pacific Time (UTC-7 or UTC-8 depending on daylight saving time). This is provider-defined source data, not a server default that can safely be changed to the viewer's timezone. NextTake must preserve the provider report date and timezone in storage and in date-range calculations. Display that report timezone clearly. Ordinary timestamps such as "last synced" should be localized to the viewer's device timezone. Do not shift daily report dates to Egypt time, because that would misrepresent YouTube's reporting periods.
 
+## Derived metrics and AI approval gate
+YouTube's current Developer Policies generally prohibit creating new derived metrics from API Data unless the API project accepts the specific analytics/derived-metrics policy amendment and has the required use-case approval. The app therefore defaults `YOUTUBE_DERIVED_METRICS_APPROVED=false`: it shows raw daily metrics only and disables custom statistics, aggregates, net/cumulative calculations, and AI insights based on YouTube data. Do not set the flag to true until the project owner has completed the required YouTube policy amendment/approval process. If approved, clearly label derived metrics as NextTake calculations and keep them distinct from YouTube-reported metrics.
+
+## Display and attribution
+Display the most updated API Data available. Historical API Data may be shown only when accurately labeled with its date range and provider timezone. Pages showing YouTube content, titles, thumbnails, channels, or videos must clearly identify YouTube as the source and follow the YouTube Brand Features/Branding Guidelines.
+
 ## AI processing
 AI processing is separate from provider authorization. It is optional, requires a server-side Gemini key, and is triggered only by an explicit user action. The service sends a minimized set of stored aggregate report facts required for the request; OAuth tokens are never sent to Gemini. AI output must be clearly labeled as interpretation and must not be represented as a YouTube metric or verified causal finding. The app applies per-user and project-wide request budgets; these are additional safeguards and must be configured below the actual provider quota.
 
 ## Storage, deletion, and revocation
 - OAuth tokens and PKCE verifiers are encrypted at rest with a server-only Fernet key.
-- Do not store API data indefinitely. Implement provider-required refresh/revalidation and deletion cycles before public launch.
+- Verify owner authorization at least every 30 days for stored YouTube Analytics/statistical data. Refresh or delete other authorized metadata within 30 calendar days; do not retain non-authorized public API data longer than 30 calendar days.
 - On disconnect, delete local OAuth credentials and associated imported analytics, then attempt provider revocation.
 - Users can revoke access directly in [Google Account permissions](https://myaccount.google.com/permissions).
-- Deletion requests must be handled promptly and within provider-required timelines; current YouTube policy guidance requires deletion within 30 days where authorization cannot be verified or a user requests deletion.
+- User-requested deletion of stored API data or account data must be completed as soon as possible and within 7 calendar days. If authorization cannot be verified at the required 30-day check, delete associated data in accordance with the Developer Policies.
 - Keep a monitored support/privacy contact in the published policy.
 
 ## Security
