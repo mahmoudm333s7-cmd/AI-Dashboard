@@ -29,3 +29,22 @@
 - [ ] Restore drill completed successfully.
 - [ ] Restore evidence stored outside the database.
 - [ ] RPO/RTO targets documented.
+
+
+## Automated encrypted backup and isolated restore drill
+
+The repository includes:
+- `scripts/backup-postgres.sh`: streams a custom-format `pg_dump` through GPG AES-256 encryption, writes a SHA-256 checksum, and prunes local encrypted backups older than 30 days.
+- `scripts/restore-drill.sh`: verifies the checksum, decrypts the dump directly into an isolated `db-restore` container under the Compose `restore` profile, runs schema/table checks, and removes the temporary container. It does not touch the production database or production volume.
+
+Requirements on the VPS: Docker Compose, GPG, `sha256sum`, a protected passphrase file, and an off-site destination for copying encrypted backup files. Keep the GPG passphrase and `OAUTH_TOKEN_ENCRYPTION_KEY` in separate secure storage.
+
+Example:
+```bash
+export BACKUP_PASSPHRASE_FILE=/root/.secrets/nexttake-backup-passphrase
+export BACKUP_DIR=/var/backups/nexttake
+bash scripts/backup-postgres.sh
+bash scripts/restore-drill.sh /var/backups/nexttake/nexttake-YYYYMMDDTHHMMSSZ.dump.gpg
+```
+
+A successful script exit is not the final sign-off by itself. Compare the restored Alembic revision, table counts and representative user/connection/report counts with the source backup, then record the drill date and result. Repeat after material schema/backup changes. Do not claim backups are tested until an actual restore has passed.
