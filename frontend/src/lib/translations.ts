@@ -226,14 +226,14 @@ export const translations: Record<"ar" | "en", TranslationDict> = {
     noTasks: "لا توجد مهام في هذا التبويب حتى الآن.",
   },
   en: {
-    brandName: "Mahmoud Khalaf-Allah AI",
+    brandName: "NextTake",
     brandSlogan: "AI content dashboard for YouTube creators",
     homeTitle1: "A content dashboard",
     homeTitle2: "built on your own numbers",
     homeSubtitle:
       "Analyze your channel, see what works and why, and get video ideas grounded in your real channel data.",
     enterDashboard: "Enter the dashboard",
-    footerRights: "© 2026 Mahmoud Khalaf-Allah AI. All rights reserved.",
+    footerRights: "© 2026 NextTake. All rights reserved.",
 
     navHome: "Overview",
     navAnalytics: "Analytics",
