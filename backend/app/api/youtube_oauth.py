@@ -189,6 +189,7 @@ async def youtube_oauth_callback(
                 token_expires_at=expires_at,
                 granted_scopes=" ".join(sorted(granted_scopes or required_scopes)),
                 status="active" if encrypted_refresh else "limited_session",
+                reauthorization_required_at=None,
             )
             db.add(connection)
         else:
@@ -202,6 +203,7 @@ async def youtube_oauth_callback(
             connection.status = (
                 "active" if connection.refresh_token_encrypted else "limited_session"
             )
+            connection.reauthorization_required_at = None
         await db.flush()
         metadata_result = await db.execute(
             select(YouTubeChannelMetadata).where(
