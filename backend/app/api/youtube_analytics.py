@@ -25,6 +25,7 @@ from app.models.models import (
 from app.services.statistics_service import describe, public_engagement_rate
 from app.services.ai_service import AIService
 from app.core.config import settings
+from app.core.provider_limits import enforce_youtube_sync_budget
 from app.core.provider_limits import enforce_gemini_budget
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
@@ -484,6 +485,7 @@ async def generate_ai_insight(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
+    await enforce_youtube_sync_budget(current_user.id)
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
     if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
