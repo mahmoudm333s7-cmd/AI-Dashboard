@@ -1,41 +1,36 @@
 # NextTake MVP launch plan
 
-## Release strategy
-Ship a **private beta** before public launch. The first release is intentionally YouTube-only: connect an owner-authorized channel, display real YouTube Analytics reports, explain freshness and gaps, and offer optional user-triggered AI interpretation. No cross-platform analytics or publishing automation in MVP.
+## Phase 0 — five-creator validation (first, before completing the ten steps)
+Recruit five YouTube creators and observe them using the current build before polishing secondary features. The first sessions should answer whether they understand the product, can connect a channel, find the first useful raw metric, understand the date range/timezone, and can run the first sync.
 
-## Phase 0 — five-creator product validation (do this before completing the remaining engineering checklist)
-Recruit five creators who can authorize a YouTube channel. Test the current build with them before polishing secondary features. Do not ask them to judge only the visual design; observe whether they can connect, find the first useful number, understand the date range, run the first sync, and explain what the overview means.
+Use `docs/beta-validation.md`. Do not coach participants through the interface unless they are blocked; record where they get confused. The repository cannot recruit or contact participants. The operator must invite them and obtain consent.
 
-**Exit criteria:** 5/5 complete OAuth or report a clearly classified blocker; at least 4/5 independently understand the Overview; every confusion point is recorded; no unresolved data-integrity or tenant-isolation bug. The actual sessions require the operator to invite creators and obtain consent; repository automation cannot recruit participants.
+**Exit criteria:** 5 observed sessions; 4/5 independently understand Overview and complete first sync; zero data leakage, fabricated metrics, or unexplained report-date mismatches. Fix all P0/P1 findings before widening the beta.
 
-## P0 — launch blockers
-1. Make Overview read from owner-authorized YouTube Analytics storage, not the legacy `posts_metrics` table.
-2. Preserve YouTube's report-date semantics. The Analytics API defines daily periods as Pacific Time; do not relabel or shift provider report dates to Egypt time. Display the provider timezone next to report-date ranges and localize event timestamps to the viewer's device timezone.
-3. Configure Production deployment, HTTPS, PostgreSQL, Redis, Celery worker and exactly one Celery Beat scheduler.
-4. Configure Google OAuth and YouTube APIs with the production domain, exact callback, consent screen, narrow scopes and support contacts.
-5. Apply environment validation, secure cookies, strict CORS, migrations, health checks and secret management.
-6. Verify the user journey with real Google accounts and channel data; test tenant isolation, token expiry/revocation, provider errors and quota exhaustion.
-7. Complete user-facing privacy/terms, explicit YouTube API notice, consent, data deletion and support contact.
-8. Implement distributed cache and provider-budget controls; AI requests need per-user and project-wide controls.
-9. Perform an actual backup restore into an isolated database and verify counts/critical queries before calling backups tested.
-10. Confirm the first five creator sessions and fix all launch-blocking findings.
+## The ten implementation steps
 
-## P1 — beta quality
-- Responsive/mobile pass, accessibility, error/empty/loading states.
-- Observability: structured logs, error alerts, queue depth, sync age, quota counters.
-- Data freshness badges and last successful sync.
-- Email/support workflow and incident runbook.
-- Update README and operator deployment docs.
-
-## P2 — explicitly deferred
-Instagram/TikTok, publishing, competitor tracking, predictive metrics, subscription billing, automation workflows and broad content generation.
+1. **Overview correctness.** Use owner-authorized YouTube Analytics daily reports, not the legacy `posts_metrics` table. Show a useful connected-channel state and a clear first-sync CTA. Do not fabricate values.
+2. **Timezone, freshness, and attribution.** Preserve YouTube's provider-defined Pacific Time report dates; localize event timestamps to the viewer's device. Label the source, date range, latest available report date, and last sync. Follow YouTube Brand Features.
+3. **Quota and abuse protection.** Shared Redis cache; project-wide YouTube Data API unit budget; per-user lookup limits; per-user manual sync limits; per-user and project-wide Gemini limits. Alert on quota use and fail safely.
+4. **Google OAuth and API compliance.** Production OAuth client, exact callback, narrow read-only scopes, consent screen, domain verification, API enablement, scope verification where required, and unlisted English demo video for review. Start review early; it may take weeks.
+5. **Derived metrics approval.** Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until the project owner accepts the applicable YouTube analytics/derived-metrics amendment and receives any required use-case approval. Until then, display raw API values only; custom aggregates/statistics and AI insights based on YouTube data stay disabled.
+6. **Privacy, Terms, and consent.** Complete legal operator/contact details, publish reviewed policies, require and persist versioned acceptance, explain Google/YouTube data and Gemini processing, provide disconnect/deletion support, and meet 7-day user-requested deletion.
+7. **Production infrastructure.** Provision the domain/VPS or selected host, HTTPS, PostgreSQL, Redis, FastAPI, Next.js, Celery worker, exactly one Beat scheduler, secret management, health checks and monitoring. Docker Compose template is included; it does not provision hosting.
+8. **Security and real-channel E2E.** Test signup, policy acceptance, OAuth, real reports, sync, AI only if approved, session expiry, revocation, tenant isolation, rate limits, provider errors, mobile, and disconnect.
+9. **Backup and restore drill.** Enable encrypted backups/PITR, back up the OAuth encryption key separately, restore into an isolated database, compare row counts and smoke-test before calling backups verified.
+10. **Private beta launch.** Resolve all P0/P1 findings from the five creators, confirm Google review status and policy gates, then invite a small cohort. Monitor sync freshness, quota, errors, queue depth and support feedback before public launch.
 
 ## Release gates
-- No fake/demo values in production.
 - Overview is useful immediately after connection and clearly guides first sync if no report exists.
-- Until the YouTube derived-metrics amendment is accepted, the product displays raw API values only; no custom aggregates, scores, net/cumulative metrics or AI interpretations of YouTube API data are enabled.
-- Owner-authorized data is only visible to the authorizing user.
-- OAuth review/verification status is understood and the chosen rollout is permitted.
-- Restore drill has passed.
-- Five creator sessions have been reviewed.
+- No fake/demo values in production; raw YouTube metrics are not silently summed or transformed.
+- YouTube report dates remain Pacific Time and are visibly labeled.
+- Owner-authorized data is visible only to the authorizing user or expressly authorized agents.
+- Authorization is revalidated at least every 30 days; stale data is purged after authorization remains unverifiable for 30 days.
+- User-requested data/account deletion completes within 7 calendar days.
+- Derived metrics and YouTube-data AI insights remain disabled until the required policy amendment/approval is confirmed.
+- Restore drill passed.
+- Five creator sessions reviewed and P0/P1 findings resolved.
 - No unresolved P0 security, privacy, data correctness, or availability issue.
+
+## Explicitly deferred
+Instagram/TikTok, publishing, competitor tracking, predictive metrics, subscription billing, automation workflows and broad content generation.
