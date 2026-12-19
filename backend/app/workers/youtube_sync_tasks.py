@@ -97,7 +97,7 @@ async def _refresh_channel_metadata_if_due(db, connection, metadata) -> YouTubeC
 
 
 async def _sync_connection_async(connection_id: int) -> dict[str, object]:
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
     # YouTube Analytics reports can lag. Re-fetch a small overlap on every run.
     end_date = today - timedelta(days=3)
     async with AsyncSessionLocal() as db:
