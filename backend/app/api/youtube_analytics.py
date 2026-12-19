@@ -25,6 +25,7 @@ from app.models.models import (
 from app.services.statistics_service import describe, public_engagement_rate
 from app.services.ai_service import AIService
 from app.core.config import settings
+from app.core.provider_limits import enforce_gemini_budget
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
     sync_youtube_reports,
@@ -469,6 +470,7 @@ async def generate_ai_insight(
             detail="Optional AI insights are not configured. Add GEMINI_API_KEY on the server.",
         )
 
+    await enforce_gemini_budget(current_user.id)
     now = datetime.now(timezone.utc)
     recent_count = await db.execute(
         select(func.count(YouTubeAIInsight.id)).where(
