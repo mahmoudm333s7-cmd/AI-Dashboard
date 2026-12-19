@@ -12,6 +12,7 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import settings
+from app.services.youtube_service import consume_youtube_data_api_quota
 
 GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
@@ -118,6 +119,7 @@ async def exchange_authorization_code(code: str, code_verifier: str) -> dict[str
 
 
 async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
+    await consume_youtube_data_api_quota("channels")
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.get(
