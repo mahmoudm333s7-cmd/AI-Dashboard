@@ -347,3 +347,37 @@ async def _purge_unverified_youtube_data_async() -> dict[str, int]:
     finally:
         await engine.dispose()
 
+
+
+@shared_task(
+    bind=True,
+    name="app.workers.youtube_sync_tasks.sync_youtube_channel",
+    autoretry_for=(redis.RedisError,),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 3},
+)
+def sync_youtube_channel(self, connection_id: int) -> dict[str, object]:
+    """Queue the first owner-authorized sync immediately after OAuth connection."""
+    return asyncio.run(_sync_youtube_channel_async(connection_id, self.request.id))
+
+
+async def _sync_youtube_channel_async(connection_id: int, task_id: str | None) -> dict[str, object]:
+    client = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=5)
+    key = f"{LOCK_PREFIX}{connection_id}"
+    lock_token = task_id or str(datetime.now(timezone.utc).timestamp())
+    try:
+        acquired = client.set(key, lock_token, nx=True, ex=LOCK_TTL_SECONDS)
+        if not acquired:
+            return {"connection_id": connection_id, "status": "already_running"}
+        return await _sync_connection_async(connection_id)
+    finally:
+        try:
+            client.eval(
+                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+                1,
+                key,
+                lock_token,
+            )
+        finally:
+            client.close()
+            await engine.dispose()
