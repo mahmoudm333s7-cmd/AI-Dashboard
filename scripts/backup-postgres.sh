@@ -15,7 +15,7 @@ BACKUP_FILE="$BACKUP_DIR/nexttake-$STAMP.dump.gpg"
 
 docker compose --env-file .env.production -f docker-compose.production.yml exec -T db \
   sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl' \
-  | gpg --batch --yes --symmetric --cipher-algo AES256 --s2k-mode 3 --passphrase-file "$BACKUP_PASSPHRASE_FILE" --output "$BACKUP_FILE"
+  | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 --s2k-mode 3 --passphrase-file "$BACKUP_PASSPHRASE_FILE" --output "$BACKUP_FILE"
 
 sha256sum "$BACKUP_FILE" > "$BACKUP_FILE.sha256"
 find "$BACKUP_DIR" -type f -name 'nexttake-*.dump.gpg' -mtime +30 -delete
