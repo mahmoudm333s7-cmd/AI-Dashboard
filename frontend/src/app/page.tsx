@@ -158,6 +158,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="h-16 flex items-center justify-center border-t border-border/10 text-[10px] text-zinc-550 z-10">
         {t.footerRights}
+      <div className="mt-4 flex justify-center gap-5 text-xs text-slate-500"><Link href="/privacy" className="hover:text-blue-400 underline">Privacy Policy</Link><Link href="/terms" className="hover:text-blue-400 underline">Terms of Service</Link><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="hover:text-blue-400 underline">YouTube Terms</a></div>
       </footer>
       
     </div>
