@@ -1,51 +1,52 @@
-# NextTake — YouTube API data access and privacy notice (draft)
+# Platform data access and privacy policy
 
-> Publication gate: this is a product-policy draft, not a substitute for legal review. Before public release, replace the support-contact placeholder, publish this policy at a stable URL, link it from registration and all authenticated screens, and require user acceptance before enabling YouTube API features.
+## Product rule
+NextTake is a read-only YouTube creator analytics product. It may process only:
+1. Data publicly available through documented YouTube API Services.
+2. Non-public channel analytics explicitly authorized by the channel owner through Google's official OAuth consent flow.
 
-## Who operates NextTake
-NextTake is a creator analytics product. Operator/legal entity: **[ADD LEGAL OPERATOR NAME AND ADDRESS BEFORE PUBLIC RELEASE]**. Privacy contact: **[ADD MONITORED SUPPORT/PRIVACY EMAIL BEFORE PUBLIC RELEASE]**.
+NextTake does not bypass access controls, scrape private pages, collect YouTube passwords or session cookies, impersonate owners, or infer permission from possession of a public API key.
 
-## YouTube API Services notice
-NextTake uses YouTube API Services, including YouTube Data API v3 and YouTube Analytics API. By using YouTube-connected features, users also agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms). Review the [Google Privacy Policy](https://policies.google.com/privacy).
+## YouTube API Services disclosure
+NextTake uses YouTube API Services, including YouTube Data API v3 and YouTube Analytics API. Users must be shown and agree to the published Privacy Policy before accessing YouTube API features. The published policy must link the [YouTube Terms of Service](https://www.youtube.com/t/terms) and [Google Privacy Policy](https://policies.google.com/privacy), and be accessible from the app at all times.
 
-## Information accessed and collected
-Depending on the feature and permissions granted, NextTake may access:
-- Public channel/video metadata and public counters through the YouTube Data API.
-- Owner-authorized channel reports, including daily views, subscribers gained/lost, and video-period metrics through YouTube Analytics API.
-- Google OAuth identifiers, granted scopes, connection status, token expiry, and encrypted refresh/access credentials needed to maintain the connection.
-- NextTake account details, session/security events, user-selected report ranges, and product usage needed to operate and protect the service.
+The published policy must clearly describe all data accessed, collected, stored, used, and shared; the purposes for each use; cookie/device storage; retention; user deletion; support contact; and how to revoke Google access at https://myaccount.google.com/permissions. See [privacy-policy-draft.md](privacy-policy-draft.md). That draft is not publication-ready until legal operator and monitored contact placeholders are completed and reviewed.
 
-NextTake does not request or store a user's YouTube password. OAuth tokens are encrypted server-side and are never returned to the browser.
+## API keys are not owner consent
+A YouTube Data API key identifies the Google Cloud project and enables quota-accounted access to public Data API resources. It does not prove that a channel owner authorized NextTake and does not unlock private YouTube Studio analytics.
 
-## How information is used
-Data is used only to:
-- Display the channel reports and video information requested by the channel owner.
-- Maintain the user's authorized connection and schedule owner-requested/consented report synchronization.
-- Provide user-scoped analytics views, sync history, troubleshooting, and account security.
-- Generate an optional AI insight only after the user explicitly requests it. The AI provider receives a minimized set of report facts required for that request; OAuth credentials are never sent to the AI provider.
+For private channel analytics, the owner completes Google's OAuth 2.0 consent flow. The backend requests the narrow read-only scope needed for the feature, stores refresh credentials encrypted server-side, and never returns credentials to the browser.
 
-Authorized channel data is visible only to the authorizing user and people the user expressly authorizes. NextTake does not sell YouTube API data or use it for advertising profiling. It does not combine YouTube API data with another platform's data to create cross-platform scores.
+## Data minimization and user controls
+- Collect only fields required for an enabled feature.
+- Associate every connected account, metric, and sync job with the authenticated platform user.
+- Enforce tenant ownership on every read, update, export, and delete operation.
+- Record source, access mode (public or owner-authorized), observation time, and last successful sync.
+- Show missing values as unavailable, not zero; disclose sample sizes, date ranges, source timezone, and freshness.
+- Respect provider quotas, API terms, retention requirements, and deletion/revocation requests.
+- Never manufacture historical points. Show the earliest available provider observation and disclose gaps.
+- Authorized channel data must be visible only to the authorizing user or agents expressly approved by that user.
 
-## Storage, retention, deletion, and revocation
-- OAuth credentials are encrypted at rest and access is restricted to backend services.
-- YouTube API data is retained only as needed to provide the product, subject to YouTube API Services policies and applicable law. Any provider-required refresh/deletion cycle will be implemented before public release.
-- Disconnecting a channel removes the local OAuth credentials and channel-linked imported analytics; NextTake also attempts Google token revocation. If revocation cannot be confirmed, users can revoke access directly in [Google Account third-party access settings](https://myaccount.google.com/permissions).
-- Users can request account/data deletion through **[ADD SUPPORT CONTACT]**. Deletion workflows must complete within the provider-required timeframe; YouTube's published guidance requires deletion within 30 days when authorization cannot be verified or a user requests deletion.
-- Users may request access, correction, or deletion subject to applicable law.
+## YouTube access modes
+### Public channel analysis
+Use a server-side YouTube Data API v3 API key for public channel/video resources. Public counters are not private Studio analytics.
 
-## Sharing and service providers
-NextTake may process information through infrastructure providers that host the application, database, cache, logs, and backups. If the user explicitly requests an AI insight, the minimized report facts are sent to the configured AI provider (Gemini). No YouTube OAuth token is shared with that provider. A final vendor/subprocessor list and data-location disclosure must be added before public launch.
+### Owner-authorized analytics
+Use server-side OAuth 2.0 authorization-code flow. Request the minimum read-only YouTube Analytics scope needed. A successful OAuth grant is the authorization; an API key alone is not. Access is limited to the account/channel that granted consent and supported API reports.
 
-## Cookies and device storage
-NextTake uses secure session cookies and a CSRF cookie to authenticate requests and protect state-changing actions. The frontend may store a language preference in local browser storage. No advertising or cross-site tracking cookies are intended for the MVP. The final deployed cookie configuration and any analytics/monitoring SDKs must be reflected here before release.
+## Report timezone
+YouTube Analytics API daily and monthly report periods are defined by YouTube as Pacific Time (UTC-7 or UTC-8 depending on daylight saving time). This is provider-defined source data, not a server default that can safely be changed to the viewer's timezone. NextTake must preserve the provider report date and timezone in storage and in date-range calculations. Display that report timezone clearly. Ordinary timestamps such as "last synced" should be localized to the viewer's device timezone. Do not shift daily report dates to Egypt time, because that would misrepresent YouTube's reporting periods.
+
+## AI processing
+AI processing is separate from provider authorization. It is optional, requires a server-side Gemini key, and is triggered only by an explicit user action. The service sends a minimized set of stored aggregate report facts required for the request; OAuth tokens are never sent to Gemini. AI output must be clearly labeled as interpretation and must not be represented as a YouTube metric or verified causal finding. The app applies per-user and project-wide request budgets; these are additional safeguards and must be configured below the actual provider quota.
+
+## Storage, deletion, and revocation
+- OAuth tokens and PKCE verifiers are encrypted at rest with a server-only Fernet key.
+- Do not store API data indefinitely. Implement provider-required refresh/revalidation and deletion cycles before public launch.
+- On disconnect, delete local OAuth credentials and associated imported analytics, then attempt provider revocation.
+- Users can revoke access directly in [Google Account permissions](https://myaccount.google.com/permissions).
+- Deletion requests must be handled promptly and within provider-required timelines; current YouTube policy guidance requires deletion within 30 days where authorization cannot be verified or a user requests deletion.
+- Keep a monitored support/privacy contact in the published policy.
 
 ## Security
-NextTake uses HTTPS in production, HttpOnly/Secure session cookies, encrypted OAuth credentials, least-privilege read-only scopes, tenant-scoped authorization checks, rate limits, audit logging, and access-controlled backups. Security controls and incident contacts will be reviewed before public release.
-
-## Changes and contact
-We may update this notice when features or data practices change. Users will be prompted to re-accept it if a material change expands the types or purposes of YouTube API data processing. Questions or complaints: **[ADD MONITORED SUPPORT/PRIVACY EMAIL]**.
-
-## Provider references
-- [YouTube API Services Developer Policies](https://developers.google.com/youtube/terms/developer-policies/)
-- [Google Privacy Policy](https://policies.google.com/privacy)
-- [Google Account permissions](https://myaccount.google.com/permissions)
+Use HTTPS, secure HttpOnly session cookies, strict CORS, least-privilege read-only scopes, encrypted credentials, tenant-scoped authorization checks, rate limits, audit logging, and access-controlled encrypted backups. Test restoration and encryption-key recovery before release.
