@@ -9,7 +9,7 @@ export default function TermsPage() {
         <Link href="/" className="text-sm text-blue-400 hover:underline">← NextTake</Link>
         <p className="text-xs font-bold uppercase tracking-[.2em] text-blue-400">NextTake / Legal</p>
         <h1 className="text-3xl font-bold">Terms of Service</h1>
-        <p className="text-sm text-slate-400">Effective date: 20 December 2026 · Version 2026-12-20-v1</p>
+        <p className="text-sm text-slate-400">Effective date: 20 December 2026 · Version 2026-12-20-v2</p>
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">
           Operator, contact, and governing-law details must be completed before public launch: [LEGAL OPERATOR] · [SUPPORT EMAIL] · [JURISDICTION].
         </div>
