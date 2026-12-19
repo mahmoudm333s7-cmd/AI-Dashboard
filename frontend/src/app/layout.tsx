@@ -6,8 +6,8 @@ import { LanguageProvider } from "@/lib/LanguageContext";
 import "./globals.css";
 
 export const metadata = {
-  title: "AI Dashboard",
-  description: "AI content dashboard for YouTube creators – لوحة تحكم المحتوى بالذكاء الاصطناعي",
+  title: "NextTake",
+  description: "YouTube analytics and creator insights grounded in your channel data.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
