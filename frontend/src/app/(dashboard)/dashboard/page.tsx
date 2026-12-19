@@ -167,7 +167,7 @@ export default function DashboardPage() {
           <section className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5 sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div><h2 className="font-bold text-white">{isArabic ? "اتجاه المشاهدات" : "Views trend"}</h2>
-                <p className="mt-1 text-xs text-slate-500">{isArabic ? `أحدث يوم متاح: ${latestPoint?.date ?? "—"} · يعرض الرسم القيم اليومية الخام` : `Latest available report day: ${latestPoint?.date ?? "—"} · chart shows raw daily values`}</p></div>
+                <p className="mt-1 text-xs text-slate-500">{isArabic ? `أحدث يوم متاح: ${latestPoint?.date ?? "—"} · قد تتأخر معالجة YouTube من 48 إلى 72 ساعة · القيم اليومية الخام` : `Latest available report day: ${latestPoint?.date ?? "—"} · YouTube processing may lag 48–72 hours · raw daily values`}</p></div>
               <span className="rounded-lg border border-[#252B36] px-2.5 py-1 text-[10px] text-slate-400">{growth?.report_timezone ?? "America/Los_Angeles"}</span>
             </div>
             <div className="h-[280px]">
