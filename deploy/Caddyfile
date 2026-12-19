@@ -1,0 +1,11 @@
+{
+  email {$CADDY_EMAIL}
+}
+
+{$NEXTTAKE_DOMAIN} {
+  encode zstd gzip
+
+  @api path /api/*
+  reverse_proxy @api api:8000
+  reverse_proxy frontend:3000
+}
