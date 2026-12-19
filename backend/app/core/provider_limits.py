@@ -36,7 +36,7 @@ async def enforce_gemini_budget(user_id: int) -> None:
       redis.call('INCR', KEYS[i])
       if redis.call('TTL', KEYS[i]) < 0 then
         if i == 1 then redis.call('EXPIRE', KEYS[i], 120)
-        else redis.call('EXPIRE', KEYS[i], 172800) end
+        else redis.call('EXPIRE', KEYS[i], tonumber(ARGV[4])) end
       end
     end
     return 0
