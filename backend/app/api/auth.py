@@ -14,8 +14,8 @@ from app.models.models import User
 from app.schemas.schemas import UserCreate, UserOut
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-PRIVACY_POLICY_VERSION = "2026-12-20-v1"
-TERMS_VERSION = "2026-12-20-v1"
+PRIVACY_POLICY_VERSION = "2026-12-20-v2"
+TERMS_VERSION = "2026-12-20-v2"
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 ACCESS_COOKIE = "access_token"
 CSRF_COOKIE = "csrf_token"
