@@ -97,3 +97,41 @@ async def enforce_youtube_user_budget(user_id: int) -> None:
         raise HTTPException(status_code=429, detail="You have reached the YouTube lookup limit for this minute.")
     if result == 2:
         raise HTTPException(status_code=429, detail="You have reached the daily YouTube lookup limit.")
+
+
+async def enforce_youtube_sync_budget(user_id: int) -> None:
+    """Keep expensive manual historical report syncs bounded per account."""
+    now = int(time.time())
+    minute_bucket = now // 60
+    day_bucket = now // 86400
+    minute_key = f"nexttake:youtube:sync:user:{user_id}:minute:{minute_bucket}"
+    day_key = f"nexttake:youtube:sync:user:{user_id}:day:{day_bucket}"
+    script = """
+    local per_minute = tonumber(redis.call('GET', KEYS[1]) or '0')
+    local per_day = tonumber(redis.call('GET', KEYS[2]) or '0')
+    if per_minute >= tonumber(ARGV[1]) then return 1 end
+    if per_day >= tonumber(ARGV[2]) then return 2 end
+    redis.call('INCR', KEYS[1])
+    redis.call('EXPIRE', KEYS[1], 120)
+    redis.call('INCR', KEYS[2])
+    redis.call('EXPIRE', KEYS[2], 172800)
+    return 0
+    """
+    client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
+    try:
+        result = await client.eval(
+            script,
+            2,
+            minute_key,
+            day_key,
+            max(1, settings.YOUTUBE_MANUAL_SYNC_PER_MINUTE_LIMIT),
+            max(1, settings.YOUTUBE_MANUAL_SYNC_DAILY_LIMIT),
+        )
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="YouTube sync protection is temporarily unavailable. Please retry shortly.") from exc
+    finally:
+        await client.aclose()
+    if result == 1:
+        raise HTTPException(status_code=429, detail="Please wait before starting another YouTube sync.")
+    if result == 2:
+        raise HTTPException(status_code=429, detail="You have reached the daily manual YouTube sync limit.")
