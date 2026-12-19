@@ -470,7 +470,6 @@ async def generate_ai_insight(
             detail="Optional AI insights are not configured. Add GEMINI_API_KEY on the server.",
         )
 
-    await enforce_gemini_budget(current_user.id)
     now = datetime.now(timezone.utc)
     recent_count = await db.execute(
         select(func.count(YouTubeAIInsight.id)).where(
@@ -484,6 +483,7 @@ async def generate_ai_insight(
             detail="AI insight limit reached. You can generate up to three reports per user in 24 hours.",
         )
 
+    await enforce_gemini_budget(current_user.id)
     daily_result = await db.execute(
         select(YouTubeDailyAnalytics).where(
             YouTubeDailyAnalytics.connection_id == connection.id,
