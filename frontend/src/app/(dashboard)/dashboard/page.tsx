@@ -73,10 +73,6 @@ export default function DashboardPage() {
 
   const points = useMemo(() => growth?.daily.slice(-28) ?? [], [growth]);
   const hasData = points.some((point) => point.views !== null || point.subscribers_gained !== null || point.subscribers_lost !== null);
-  const sumMetric = (key: "views" | "subscribers_gained" | "subscribers_lost") => {
-    const values = points.map((point) => point[key]).filter((value): value is number => value !== null);
-    return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
-  };
   const latestPoint = points[points.length - 1] ?? null;
   const totalViews = latestPoint?.views ?? null;
   const gained = latestPoint?.subscribers_gained ?? null;
@@ -84,7 +80,6 @@ export default function DashboardPage() {
   const chartData = points.map((point) => ({
     date: dateLabel(point.date, language),
     views: point.views,
-    subscribers: point.net_subscribers,
   }));
 
   const changeChannel = async (id: number) => {
