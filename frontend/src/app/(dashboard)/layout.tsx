@@ -18,7 +18,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let active = true;
     const verifyAccess = async () => {
       try {
-        await apiRequest("/auth/me");
+        const user = await apiRequest<{ privacy_policy_version?: string | null }>("/auth/me");
+        if (user.privacy_policy_version !== "2026-12-20-v1") {
+          if (active) router.replace("/accept-policy");
+          return;
+        }
         if (active) setAccessChecked(true);
         return;
       } catch { /* Fall through to explicit demo access. */ }
