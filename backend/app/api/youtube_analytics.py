@@ -414,9 +414,9 @@ async def get_video_statistics(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _owned_connection(db, current_user.id, connection_id)
     if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
         raise HTTPException(status_code=403, detail="Custom analytics statistics are disabled until the YouTube analytics policy amendment is accepted for this API project.")
-    await _owned_connection(db, current_user.id, connection_id)
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
     result = await db.execute(
