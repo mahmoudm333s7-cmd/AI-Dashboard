@@ -118,7 +118,7 @@ The video limit is constrained to 1–50. Upload retrieval uses `channels.list`,
 - `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval.
 - `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval; after approval, explicitly user-triggered and budget-limited.
 
-YouTube Analytics daily report dates are defined in Pacific Time (PT). NextTake preserves those provider-defined dates and returns the timezone with the report response; it does not shift daily dates to the viewer's timezone. Missing dates are not filled with zeros. The Overview displays the latest raw report day and a daily views chart; custom aggregates and video statistics remain disabled until policy approval.
+YouTube Analytics daily report dates are defined in Pacific Time (PT), which is UTC-7 or UTC-8 depending on daylight saving time. NextTake uses the IANA `America/Los_Angeles` zone to calculate report-date defaults, preserves provider-defined dates, and labels the timezone; it does not shift daily dates to the viewer's timezone. Missing dates are not filled with zeros. The Overview displays the latest raw report day and a daily views chart; custom aggregates and video statistics remain disabled until policy approval.
 
 ## Local development
 
