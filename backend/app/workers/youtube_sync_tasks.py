@@ -43,7 +43,7 @@ LOCK_PREFIX = "ai-dashboard:youtube-sync:connection:"
 
 
 
-async def _refresh_channel_metadata_if_due(db, connection, metadata) -> None:
+async def _refresh_channel_metadata_if_due(db, connection, metadata) -> YouTubeChannelMetadata | None:
     """Refresh non-statistical channel metadata before its 30-day retention window."""
     now = datetime.now(timezone.utc)
     refreshed_at = metadata.metadata_refreshed_at if metadata else None
@@ -51,7 +51,7 @@ async def _refresh_channel_metadata_if_due(db, connection, metadata) -> None:
         if refreshed_at.tzinfo is None:
             refreshed_at = refreshed_at.replace(tzinfo=timezone.utc)
         if refreshed_at > now - timedelta(days=25):
-            return
+            return metadata
 
     try:
         access_token = await get_valid_access_token(db, connection)
@@ -92,6 +92,8 @@ async def _refresh_channel_metadata_if_due(db, connection, metadata) -> None:
             pass
     metadata.metadata_refreshed_at = now
     await db.flush()
+    return metadata
+
 
 async def _sync_connection_async(connection_id: int) -> dict[str, object]:
     today = datetime.now(timezone.utc).date()
@@ -118,7 +120,7 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
         )
         metadata = metadata_result.scalars().first()
         try:
-            await _refresh_channel_metadata_if_due(db, connection, metadata)
+            metadata = await _refresh_channel_metadata_if_due(db, connection, metadata)
         except ReauthorizationRequired:
             await db.commit()
             return {"connection_id": connection_id, "status": "reauthorization_required"}
