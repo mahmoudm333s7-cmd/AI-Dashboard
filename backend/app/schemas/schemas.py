@@ -6,6 +6,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     full_name: str | None = None
+    accept_privacy_policy: bool = False
 
 class UserOut(BaseModel):
     id: int
