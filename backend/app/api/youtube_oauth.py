@@ -233,13 +233,15 @@ async def youtube_oauth_callback(
     await db.commit()
     # Queue the first report sync immediately; if Redis is temporarily unavailable,
     # the user can still trigger a manual sync from Analytics.
-    try:
-        from app.workers.youtube_sync_tasks import sync_youtube_channel
-        for connection_id in initial_sync_connection_ids:
+    queued = 0
+    from app.workers.youtube_sync_tasks import sync_youtube_channel
+    for connection_id in initial_sync_connection_ids:
+        try:
             sync_youtube_channel.delay(connection_id)
-    except Exception:
-        logger.exception("Could not enqueue initial YouTube sync after OAuth callback.")
-    return _frontend_result("connected", count=saved, initial_sync_queued=len(initial_sync_connection_ids))
+            queued += 1
+        except Exception:
+            logger.exception("Could not enqueue initial YouTube sync for connection_id=%s.", connection_id)
+    return _frontend_result("connected", count=saved, initial_sync_queued=queued)
 
 
 @router.get("/connections")
