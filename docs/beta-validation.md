@@ -8,7 +8,7 @@ Invite five YouTube creators with different channel sizes and upload patterns. T
 2. Create an account and read/accept the privacy notice.
 3. Open Integrations and connect YouTube through Google OAuth.
 4. Return to Overview. Ask what the displayed numbers mean and where they came from.
-5. If the report store is empty, follow the first-sync CTA into Analytics and run the initial report sync.
+5. Wait for the automatic first sync queued after OAuth. If it is unavailable (for example, a limited session) or fails, follow the Overview CTA into Analytics and run a manual sync.
 6. Return to Overview and refresh. Ask the participant to explain the date range, report timezone, and last-sync time.
 7. Open Analytics and compare one displayed report with the participant's YouTube Studio for the same date range. Record known API latency/differences; do not promise real-time parity.
 8. If enabled, explicitly request one AI insight and ask whether it is clearly distinguished from source metrics.
