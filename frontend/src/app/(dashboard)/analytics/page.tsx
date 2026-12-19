@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AlertTriangle, BarChart3, Sparkles, RefreshCw, Link2 } from "lucide-react";
@@ -74,11 +74,11 @@ export default function AnalyticsPage() {
   const [syncing, setSyncing] = useState(false);
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const initialEndDateRef = useRef(youtubeReportDate(3));
-  const latestAllowedEnd = youtubeReportDate(1);
-  const initialStart = shiftReportDate(initialEndDateRef.current, -89);
+  const initialEndDate = useMemo(() => youtubeReportDate(3), []);
+  const latestAllowedEnd = useMemo(() => youtubeReportDate(1), []);
+  const initialStart = useMemo(() => shiftReportDate(initialEndDate, -89), [initialEndDate]);
   const [startDate, setStartDate] = useState(initialStart);
-  const [endDate, setEndDate] = useState(initialEndDateRef.current);
+  const [endDate, setEndDate] = useState(initialEndDate);
   const { t, dir, language } = useLanguage();
   const isArabic = language === "ar";
 
@@ -123,7 +123,7 @@ export default function AnalyticsPage() {
           setYoutubeConnections(items);
           if (items.length > 0) {
             setSelectedConnectionId((current) => current ?? items[0].id);
-            setStartDate(defaultStartForChannel(items[0].channel_created_at, initialEndDateRef.current));
+            setStartDate(defaultStartForChannel(items[0].channel_created_at, initialEndDate));
           }
         }
       })
