@@ -160,6 +160,9 @@ async def sync_channel_analytics(
                 db.add(channel_metadata)
             channel_metadata.last_synced_at = run.completed_at
             await db.commit()
+        except HTTPException:
+            await db.rollback()
+            raise
         except ReauthorizationRequired:
             await db.rollback()
             failed_run = await db.get(YouTubeSyncRun, run.id)
