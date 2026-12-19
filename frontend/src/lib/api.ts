@@ -233,7 +233,8 @@ export function getYouTubeGrowth(
   const query = new URLSearchParams();
   if (startDate) query.set("start_date", startDate);
   if (endDate) query.set("end_date", endDate);
-  const suffix = query.size ? `?${query.toString()}` : "";
+  const queryString = query.toString();
+  const suffix = queryString ? `?${queryString}` : "";
   return apiRequest<YouTubeGrowthResponse>(
     `/youtube/analytics/${connectionId}/growth${suffix}`,
   );
