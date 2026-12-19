@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import redis
 from celery import shared_task
+from fastapi import HTTPException
 from sqlalchemy import select, delete
 
 from app.core.config import settings
@@ -124,6 +125,10 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
         except ReauthorizationRequired:
             await db.commit()
             return {"connection_id": connection_id, "status": "reauthorization_required"}
+        except HTTPException as exc:
+            await db.rollback()
+            logger.warning("YouTube metadata refresh blocked for connection_id=%s status=%s", connection_id, exc.status_code)
+            return {"connection_id": connection_id, "status": "quota_limited" if exc.status_code == 429 else "provider_error"}
         except OAuthProviderError:
             await db.rollback()
             logger.warning("YouTube metadata refresh failed for connection_id=%s", connection_id)
@@ -196,6 +201,16 @@ async def _sync_connection_async(connection_id: int) -> dict[str, object]:
                 failed_run.completed_at = datetime.now(timezone.utc)
             await db.commit()
             return {"connection_id": connection_id, "status": "reauthorization_required"}
+        except HTTPException as exc:
+            await db.rollback()
+            failed_run = await db.get(YouTubeSyncRun, run.id)
+            if failed_run:
+                failed_run.status = "failed"
+                failed_run.error_code = "quota_exceeded" if exc.status_code == 429 else "upstream_error"
+                failed_run.completed_at = datetime.now(timezone.utc)
+            await db.commit()
+            logger.warning("YouTube sync blocked for connection_id=%s status=%s", connection_id, exc.status_code)
+            return {"connection_id": connection_id, "status": "quota_limited" if exc.status_code == 429 else "provider_error"}
         except OAuthProviderError:
             await db.rollback()
             failed_run = await db.get(YouTubeSyncRun, run.id)
