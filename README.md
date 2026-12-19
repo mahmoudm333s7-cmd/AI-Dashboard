@@ -60,7 +60,7 @@ The backend service at `backend/app/services/statistics_service.py` calculates:
 - Public Engagement Rate.
 - Lifetime views-per-day average (not a daily historical time series).
 
-Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical engine is not yet wired into the dashboard.
+Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical service remains available in code, but its API route and UI are gated behind `YOUTUBE_DERIVED_METRICS_APPROVED=true`; do not enable this until the YouTube policy amendment/approval is confirmed.
 
 ## Configure public YouTube Data API
 
@@ -111,14 +111,14 @@ The video limit is constrained to 1–50. Upload retrieval uses `channels.list`,
 
 ### Owner analytics and historical reports
 - `POST /api/v1/youtube/analytics/{connection_id}/sync?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` — manually imports up to 365 days of owner-authorized daily reports and top-video metrics.
-- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns stored daily and monthly views/subscriber changes.
-- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — ranks videos within the exact stored period.
-- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, trimmed average, outliers and Public Engagement Rate over the returned video sample.
+- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns raw daily views/subscribers gained/lost. Monthly aggregates, net changes and cumulative values are omitted unless the derived-metrics approval flag is enabled.
+- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — returns the video rows from the exact stored YouTube Analytics report, ordered by the provider's views field.
+- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — disabled with HTTP 403 until the project has accepted the required derived-metrics policy amendment.
 - `GET /api/v1/youtube/analytics/{connection_id}/sync-runs` — sync history and status.
-- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — retrieve a previously generated insight without making an AI call.
-- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — explicitly request an AI narrative grounded in stored metrics.
+- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval.
+- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval; after approval, explicitly user-triggered and budget-limited.
 
-Daily YouTube Analytics reports use Pacific Time. The API stores that timezone with each daily record. Monthly summaries expose reported-day coverage; missing dates are not filled with zeros. Video statistics describe up to the top 50 videos returned for the selected period, not necessarily every video ever uploaded.
+YouTube Analytics daily report dates are defined in Pacific Time (PT). NextTake preserves those provider-defined dates and returns the timezone with the report response; it does not shift daily dates to the viewer's timezone. Missing dates are not filled with zeros. The Overview displays the latest raw report day and a daily views chart; custom aggregates and video statistics remain disabled until policy approval.
 
 ## Local development
 
