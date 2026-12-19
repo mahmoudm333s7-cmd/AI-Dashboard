@@ -6,13 +6,13 @@ A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube c
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0–1 | Repository cleanup, demo mode, CI, account registration/login | Implemented across PRs #1 and #6 |
-| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; review pending |
-| 3 | YouTube Data API v3 public channel/video integration | Implemented on PR #4; review pending |
-| 4 | Persistent YouTube Analytics ingestion and historical storage | Implemented on PR #7; review pending |
-| 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
-| 6 | Growth dashboards and date-range analytics | Planned |
-| 7 | Opt-in AI insights and launch controls | Implemented in part on PR #8; review pending |
+| 0–1 | Registration/login, demo mode, CI and base application | Implemented; production verification pending |
+| 2 | Security baseline, CORS, HttpOnly cookies and audit events | Implemented; production configuration pending |
+| 3 | YouTube Data API v3 public channel/video integration | Implemented with shared Redis cache and quota guards |
+| 4 | Owner-authorized YouTube Analytics ingestion and historical storage | Implemented; real Google account validation pending |
+| 5 | OAuth account linking, token encryption, scheduled sync and retention purge | Implemented in code; worker/Beat deployment and live validation pending |
+| 6 | Overview and raw daily analytics views | Implemented; custom derived metrics intentionally gated by YouTube policy approval |
+| 7 | AI insights and launch controls | AI implementation present; YouTube-data insights disabled until required policy approval |
 
 All pull requests remain subject to review. No feature branch should be merged into `main` without explicit approval.
 
@@ -23,7 +23,7 @@ All pull requests remain subject to review. No feature branch should be merged i
 - Channel metadata and public counters.
 - Recent uploads through the channel uploads playlist.
 - Public video views, likes and comments where YouTube makes them available.
-- Server-side API key, validation, bounded page size, request timeouts, safe error mapping and a short in-process cache.
+- Server-side API key, validation, bounded page size, request timeouts, safe error mapping, shared Redis cache and project/per-user quota guards.
 - Dashboard at `/youtube` with loading, error and empty states.
 
 Public Data API counters are not YouTube Studio analytics. The application does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero.
@@ -44,10 +44,14 @@ Browser authentication uses HttpOnly session cookies with a CSRF double-submit t
 - Encrypted server-side access and refresh tokens using Fernet.
 - User-scoped channel listing and disconnect with a provider-revocation attempt.
 - A connection without a refresh token is explicitly marked `limited_session`.
+- Successful OAuth linking queues an initial analytics sync; the user can still trigger a manual sync if background authorization is unavailable.
 
 This integration is not live-tested until Google OAuth credentials and the exact redirect URI are configured.
 
 ### Statistical engine
+
+- Raw daily views, subscribers gained, and subscribers lost are stored and displayed directly from YouTube Analytics.
+- Custom aggregates, net/cumulative calculations, descriptive statistics, and AI interpretations of YouTube data remain disabled until the project accepts the required YouTube analytics/derived-metrics policy amendment.
 The backend service at `backend/app/services/statistics_service.py` calculates:
 - Average and Median.
 - Sample Standard Deviation and Variance.
