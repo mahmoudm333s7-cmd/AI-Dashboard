@@ -13,6 +13,8 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     privacy_policy_accepted_at = Column(DateTime(timezone=True), nullable=True)
     privacy_policy_version = Column(String(32), nullable=True)
+    terms_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    terms_version = Column(String(32), nullable=True)
     encrypted_ai_api_key = Column(Text, nullable=True)
 
     connections = relationship("SocialConnection", back_populates="user", cascade="all, delete-orphan")
