@@ -143,7 +143,7 @@ Open `http://localhost:3000/register` to create a user, then visit `/integration
 
 
 ### Optional AI insights
-The analytics page can generate a Gemini narrative only after the user explicitly clicks **Generate AI insight**. Merely opening the dashboard or loading a saved insight never calls the AI provider. The server sends a compact metrics-only fact set, stores the returned insight and source facts, and enforces a maximum of three generated insights per user in 24 hours. Configure `GEMINI_API_KEY` server-side to enable this feature. The AI is not allowed to invent posting times or hashtags when the report does not contain those inputs; those fields are forced to unavailable/empty. Provider usage may incur cost.
+The Gemini-backed YouTube insight implementation is present but intentionally disabled by default. YouTube's current Developer Policies require the API project to accept the applicable analytics/derived-metrics amendment (and any required use-case approval) before creating derived metrics or AI interpretations from YouTube API data. Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until that process is complete. Once approved, the feature is explicitly user-triggered and protected by per-user and project-wide Redis budgets.
 
 ## Data freshness, quota and historical limitations
 
