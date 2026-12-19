@@ -164,6 +164,7 @@ async def sync_channel_analytics(
             failed_connection = await db.get(YouTubeOAuthConnection, connection.id)
             if failed_connection:
                 failed_connection.status = "reauthorization_required"
+                failed_connection.reauthorization_required_at = failed_connection.reauthorization_required_at or datetime.now(timezone.utc)
             if failed_run:
                 failed_run.status = "reauthorization_required"
                 failed_run.error_code = "reauthorization_required"
