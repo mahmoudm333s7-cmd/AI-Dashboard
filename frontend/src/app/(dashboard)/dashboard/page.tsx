@@ -15,6 +15,8 @@ import {
   type YouTubeOAuthConnection,
 } from "@/lib/api";
 import { useLanguage } from "@/lib/LanguageContext";
+import { isDemoEnabled, loadMetrics, loadConnections } from "@/lib/data";
+import type { PostMetric, SocialConnection } from "@/lib/api";
 
 function compact(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
@@ -38,6 +40,9 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoMetrics, setDemoMetrics] = useState<PostMetric[]>([]);
+  const [demoConnections, setDemoConnections] = useState<SocialConnection[]>([]);
 
   const isArabic = language === "ar";
   const selected = connections.find((item) => item.id === selectedId) ?? null;
@@ -47,6 +52,20 @@ export default function DashboardPage() {
     else setLoading(true);
     setError(null);
     try {
+      // Resolve demo mode before any owner-only API request.
+      if (await isDemoEnabled()) {
+        const [metricsResult, connectionsResult] = await Promise.all([loadMetrics(), loadConnections()]);
+        setDemoMode(true);
+        setDemoMetrics(metricsResult.data);
+        setDemoConnections(connectionsResult.data);
+        setConnections([]);
+        setSelectedId(null);
+        setGrowth(null);
+        return;
+      }
+      setDemoMode(false);
+      setDemoMetrics([]);
+      setDemoConnections([]);
       const linked = await listYouTubeOAuthConnections();
       setConnections(linked);
       const activeId = linked.some((item) => item.id === selectedId)
@@ -102,6 +121,35 @@ export default function DashboardPage() {
     { label: isArabic ? "مشتركون مكتسبون · أحدث يوم" : "Subscribers gained · latest day", value: compact(gained), icon: Users },
     { label: isArabic ? "مشتركون مفقودون · أحدث يوم" : "Subscribers lost · latest day", value: compact(lost), icon: Activity },
   ];
+
+  if (demoMode) {
+    const demoViews = demoMetrics.reduce((sum, item) => sum + (item.views || 0), 0);
+    const demoLikes = demoMetrics.reduce((sum, item) => sum + (item.likes || 0), 0);
+    const demoCards = [
+      { label: isArabic ? "إجمالي المشاهدات" : "Total views", value: compact(demoViews), icon: Eye },
+      { label: isArabic ? "إجمالي الإعجابات" : "Total likes", value: compact(demoLikes), icon: Activity },
+      { label: isArabic ? "المنشورات التجريبية" : "Demo posts", value: compact(demoMetrics.length), icon: Users },
+    ];
+    return (
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-7" dir={dir}>
+        <div className="flex items-center justify-between gap-4">
+          <div><p className="text-[10px] uppercase tracking-[.22em] text-[#60A5FA] font-bold">NEXTTAKE / DEMO</p>
+            <h1 className="mt-2 text-3xl font-extrabold text-white">{isArabic ? "نظرة عامة تجريبية" : "Demo overview"}</h1>
+            <p className="mt-1 text-sm text-slate-400">{isArabic ? "استكشف NextTake ببيانات توضيحية دون الاتصال بخادم API الحقيقي." : "Explore NextTake with sample data, without contacting the live API server."}</p></div>
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300">DEMO MODE</span>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {demoCards.map((card) => { const Icon = card.icon; return <div key={card.label} className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5"><div className="flex items-center justify-between"><span className="text-xs text-slate-400">{card.label}</span><Icon size={17} className="text-[#60A5FA]" /></div><p className="mt-5 text-3xl font-bold text-white">{card.value}</p></div>; })}
+        </div>
+        <section className="space-y-3 rounded-2xl border border-[#252B36] bg-[#11151D] p-6">
+          <h2 className="font-bold text-white">{isArabic ? "أمثلة من مساحة العمل" : "Sample workspace activity"}</h2>
+          {demoConnections.length > 0 && <p className="text-xs text-slate-400">{isArabic ? "الحسابات التجريبية: " : "Sample accounts: "}{demoConnections.map((item) => item.account_name).join(", ")}</p>}
+          {demoMetrics.length === 0 ? <p className="text-sm text-slate-500">{isArabic ? "لا توجد بيانات تجريبية متاحة." : "No sample data is available."}</p> : demoMetrics.slice(0, 6).map((item) => <div key={item.id} className="flex items-center justify-between gap-4 rounded-xl border border-[#252B36] bg-black/20 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-200">{item.title || item.content_snippet || item.platform}</p><p className="mt-1 text-[10px] text-slate-500">{item.platform}</p></div><span className="shrink-0 text-xs text-slate-400">{compact(item.views)} views</span></div>)}
+          <p className="text-[10px] text-slate-500">{isArabic ? "هذه بيانات تجريبية وليست بيانات قناة حقيقية." : "Sample data only — not real channel analytics."}</p>
+        </section>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
