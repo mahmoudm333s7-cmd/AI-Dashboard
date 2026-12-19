@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest, clearAuthToken } from "@/lib/api";
+import { API_BASE_URL, apiRequest, clearAuthToken } from "@/lib/api";
 import { Bell, Globe, LogOut, Search, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -22,7 +22,7 @@ export default function Topbar() {
     let mounted = true;
     const checkServer = async () => {
       try {
-        const res = await fetch("http://localhost:8000/", { cache: "no-store" });
+        const res = await fetch(API_BASE_URL.replace(/\/api\/v1\/?$/, "/"), { cache: "no-store", credentials: "include" });
         if (mounted) setServerOnline(res.ok);
       } catch { if (mounted) setServerOnline(false); }
     };
