@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-: "\${BACKUP_PASSPHRASE_FILE:?Set BACKUP_PASSPHRASE_FILE to a protected GPG passphrase file}"
-: "\${BACKUP_DIR:=/var/backups/nexttake}"
+: "${BACKUP_PASSPHRASE_FILE:?Set BACKUP_PASSPHRASE_FILE to a protected GPG passphrase file}"
+: "${BACKUP_DIR:=/var/backups/nexttake}"
 [[ -r "$BACKUP_PASSPHRASE_FILE" ]] || { echo "Passphrase file is not readable." >&2; exit 1; }
 
 umask 077
