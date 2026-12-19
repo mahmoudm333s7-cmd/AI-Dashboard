@@ -20,7 +20,7 @@ PostgreSQL and Redis are internal-only and are not published to the host. Caddy 
 4. Copy `.env.backend.production.example` to `.env.backend.production` and add the backend secrets (OAuth, Gemini, YouTube, encryption keys). Keep both files out of Git.
 5. Generate `SECRET_KEY` and `OAUTH_TOKEN_ENCRYPTION_KEY`; store both in a password manager/secret vault and back up the encryption key separately.
 6. Configure Google Cloud OAuth with the exact callback `https://YOUR_DOMAIN/api/v1/oauth/youtube/callback`; set the production domain, privacy and terms URLs, consent screen, and required scopes.
-7. Verify the configured quota ceilings against the actual Google Cloud and AI Studio quotas. The included limits are application safeguards, not provider-granted quota.
+7. Verify the configured quota ceilings against the actual Google Cloud and AI Studio quotas. Gemini defaults to `gemini-3.5-flash-lite` (the old `gemini-2.5-flash` was retired on 2026-12-01); app caps are 1 request/minute, 2/user/day and 20/project/day, resetting at Pacific midnight. These are application safeguards, not provider-granted quota. Confirm the live project/model limits in AI Studio because limits vary by model, tier and project.
 8. Complete the Privacy Policy / Terms placeholders and legal review before inviting non-team users.
 
 ## Start
