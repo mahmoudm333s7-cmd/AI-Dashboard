@@ -67,6 +67,8 @@ def test_me_reports_accepted_privacy_policy(client, auth_headers):
     assert response.status_code == 200
     assert response.json()["privacy_policy_version"] == "2026-12-20-v1"
     assert response.json()["privacy_policy_accepted_at"] is not None
+    assert response.json()["terms_version"] == "2026-12-20-v1"
+    assert response.json()["terms_accepted_at"] is not None
 
 
 def test_metrics_are_empty_for_a_new_user(client, auth_headers):
