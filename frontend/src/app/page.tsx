@@ -24,26 +24,26 @@ export default function LandingPage() {
 
   const features = [
     {
-      title: language === "ar" ? "تحليلات ذكية ومرئية" : "Visual & Intelligent Analytics",
-      description: language === "ar" ? "رسوم بيانية تفاعلية (Recharts) ومؤشرات أداء دقيقة لتتبع التفاعل والمشاهدات فورياً." : "Interactive dynamic charts and KPIs to monitor views, interaction, and sentiment trends in real-time.",
+      title: language === "ar" ? "تحليلات YouTube الخاصة" : "Owner-authorized YouTube analytics",
+      description: language === "ar" ? "اربط قناتك بموافقتك واعرض تقارير الأداء التي توفرها YouTube Analytics." : "Connect your channel with consent and view reports supplied by YouTube Analytics.",
       icon: BarChart3,
-      color: "#8b5cf6"
+      color: "#3b82f6"
     },
     {
-      title: language === "ar" ? "صناعة المحتوى بالـ AI" : "AI Content Generation",
-      description: language === "ar" ? "اكتب منشوراتك بمساعدة AI واستعرض شكلها المباشر على LinkedIn ويوتيوب وانستجرام." : "Draft high-value social media posts with specialized LLM prompts and preview them live.",
-      icon: Sparkles,
-      color: "#6366f1"
+      title: language === "ar" ? "متابعة النمو التاريخي" : "Historical growth tracking",
+      description: language === "ar" ? "تابع المشاهدات واكتساب المشتركين عبر الأيام المتاحة دون اختلاق بيانات مفقودة." : "Track views and subscriber changes across available report days without fabricated data.",
+      icon: Activity,
+      color: "#60a5fa"
     },
     {
-      title: language === "ar" ? "ذاكرة المساعد الخاصة" : "Personalized AI Memory",
-      description: language === "ar" ? "نظام حفظ وتذكر لأسلوب صياغتك وجمهورك المستهدف لتقديم نتائج شديدة التخصيص." : "A dedicated context engine remembering your custom tone, writing style, and target audience.",
+      title: language === "ar" ? "رؤى اختيارية بالذكاء الاصطناعي" : "Optional AI insights",
+      description: language === "ar" ? "اطلب ملخصًا مبنيًا على مؤشرات قناتك المحفوظة، عند الحاجة فقط." : "Request an interpretation grounded in your stored channel metrics, only when you choose.",
       icon: Brain,
-      color: "#10b981"
+      color: "#93c5fd"
     },
     {
-      title: language === "ar" ? "أتمتة ذكية عبر n8n" : "n8n Automation Engine",
-      description: language === "ar" ? "ربط وتأمين أتمتة البث والنشر التلقائي لمنشوراتك عبر خادم n8n والويب هوكس." : "Secure webhook integrations triggering robust publish and notify workflows on your n8n server.",
+      title: language === "ar" ? "وصول آمن للبيانات" : "Read-only, consent-based access",
+      description: language === "ar" ? "لا نطلب كلمة مرور YouTube؛ الربط يتم عبر Google OAuth بصلاحيات القراءة فقط." : "We never ask for your YouTube password. Channel access uses read-only Google OAuth.",
       icon: Share2,
       color: "#3b82f6"
     }
