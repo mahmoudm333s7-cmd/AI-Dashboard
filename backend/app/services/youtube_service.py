@@ -59,7 +59,7 @@ async def _cache_set(key: str, value: Any) -> None:
         _CACHE[key] = (time.monotonic() + ttl, value)
 
 
-async def _consume_project_quota(method: str) -> None:
+async def consume_youtube_data_api_quota(method: str) -> None:
     """Conservatively cap this project's daily YouTube Data API units across replicas."""
     budget = max(1, int(settings.YOUTUBE_DAILY_QUOTA_BUDGET))
     cost = 100 if method == "search" else 1
@@ -117,7 +117,7 @@ async def _youtube_get(client: httpx.AsyncClient, method: str, **params: Any) ->
             status_code=503,
             detail="YouTube integration is not configured. Set YOUTUBE_API_KEY on the backend.",
         )
-    await _consume_project_quota(method)
+    await consume_youtube_data_api_quota(method)
     try:
         response = await client.get(
             f"{API_BASE}/{method}",
