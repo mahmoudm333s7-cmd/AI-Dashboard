@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,7 @@ from app.models.models import User
 from app.schemas.schemas import UserCreate, UserOut
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+PRIVACY_POLICY_VERSION = "2026-12-20-v1"
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 ACCESS_COOKIE = "access_token"
 CSRF_COOKIE = "csrf_token"
@@ -80,6 +82,8 @@ async def get_current_user(
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(request: Request, user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     _validate_browser_csrf(request)
+    if not user_in.accept_privacy_policy:
+        raise HTTPException(status_code=400, detail="You must accept the NextTake Privacy Policy before creating an account.")
     result = await db.execute(select(User).filter(User.email == user_in.email))
     existing_user = result.scalars().first()
     if existing_user:
@@ -88,6 +92,8 @@ async def register(request: Request, user_in: UserCreate, db: AsyncSession = Dep
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
+        privacy_policy_accepted_at=datetime.now(timezone.utc),
+        privacy_policy_version=PRIVACY_POLICY_VERSION,
     )
     db.add(db_user)
     await db.flush()
