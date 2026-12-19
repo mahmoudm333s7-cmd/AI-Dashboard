@@ -28,7 +28,7 @@ if [[ "$ready" != "1" ]]; then
   exit 1
 fi
 
-gpg --batch --decrypt --passphrase-file "$BACKUP_PASSPHRASE_FILE" "$BACKUP_FILE" \
+gpg --batch --pinentry-mode loopback --decrypt --passphrase-file "$BACKUP_PASSPHRASE_FILE" "$BACKUP_FILE" \
   | "\${COMPOSE[@]}" exec -T db-restore sh -c 'pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 echo "Restored Alembic revision:"
