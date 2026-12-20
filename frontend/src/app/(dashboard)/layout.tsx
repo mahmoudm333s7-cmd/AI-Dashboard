@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { apiRequest } from "@/lib/api";
 import { isDemoEnabled } from "@/lib/data";
 import Sidebar from "@/components/Sidebar";
@@ -18,7 +19,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let active = true;
     const verifyAccess = async () => {
       try {
-        await apiRequest("/auth/me");
+        const user = await apiRequest<{ privacy_policy_version?: string | null; terms_version?: string | null }>("/auth/me");
+        if (user.privacy_policy_version !== "2026-12-20-v2" || user.terms_version !== "2026-12-20-v2") {
+          if (active) router.replace("/accept-policy");
+          return;
+        }
         if (active) setAccessChecked(true);
         return;
       } catch { /* Fall through to explicit demo access. */ }
@@ -54,6 +59,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-9 lg:py-9">
           {children}
         </main>
+        <footer className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-9 pb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] text-slate-500">
+          <span>NextTake</span>
+          <Link href="/privacy" className="hover:text-blue-400 underline underline-offset-2">{language === "ar" ? "سياسة الخصوصية" : "Privacy Policy"}</Link>
+          <Link href="/terms" className="hover:text-blue-400 underline underline-offset-2">{language === "ar" ? "شروط الاستخدام" : "Terms of Service"}</Link>
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="hover:text-blue-400 underline underline-offset-2">YouTube Terms</a>
+        </footer>
       </div>
     </div>
   );

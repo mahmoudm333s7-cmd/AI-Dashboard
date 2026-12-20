@@ -11,6 +11,10 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
     full_name = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
+    privacy_policy_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    privacy_policy_version = Column(String(32), nullable=True)
+    terms_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    terms_version = Column(String(32), nullable=True)
     encrypted_ai_api_key = Column(Text, nullable=True)
 
     connections = relationship("SocialConnection", back_populates="user", cascade="all, delete-orphan")
@@ -118,6 +122,7 @@ class YouTubeOAuthConnection(Base):
     token_expires_at = Column(DateTime(timezone=True), nullable=True)
     granted_scopes = Column(Text, nullable=False, default="")
     status = Column(String(32), nullable=False, default="active")
+    reauthorization_required_at = Column(DateTime(timezone=True), nullable=True)
     connected_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -133,6 +138,7 @@ class YouTubeChannelMetadata(Base):
     connection_id = Column(Integer, ForeignKey("youtube_oauth_connections.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     channel_created_at = Column(DateTime(timezone=True), nullable=True)
     last_synced_at = Column(DateTime(timezone=True), nullable=True)
+    metadata_refreshed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 
 

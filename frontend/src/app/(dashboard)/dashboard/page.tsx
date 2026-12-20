@@ -1,335 +1,247 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Activity, AlertTriangle, Mail, RefreshCw, Sparkles, Zap } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { Activity, AlertTriangle, ArrowUpRight, BarChart3, Eye, RefreshCw, Users } from "lucide-react";
+import { Youtube } from "@/components/BrandIcons";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { Linkedin, Youtube, Instagram } from "@/components/BrandIcons";
-import DashboardKPIs from "@/components/DashboardKPIs";
-import { ApiError, type PostMetric } from "@/lib/api";
-import { loadMetrics } from "@/lib/data";
+import {
+  ApiError,
+  getYouTubeGrowth,
+  listYouTubeOAuthConnections,
+  type YouTubeGrowthResponse,
+  type YouTubeOAuthConnection,
+} from "@/lib/api";
 import { useLanguage } from "@/lib/LanguageContext";
-import { weekdaySeries } from "@/lib/metrics";
+import { isDemoEnabled, loadMetrics, loadConnections } from "@/lib/data";
+import type { PostMetric, SocialConnection } from "@/lib/api";
+
+function compact(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  return Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+function dateLabel(value: string, language: "ar" | "en"): string {
+  const parsed = new Date(`${value}T12:00:00Z`);
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
 
 export default function DashboardPage() {
-  const [metrics, setMetrics] = useState<PostMetric[] | null>(null);
+  const { dir, language } = useLanguage();
+  const [connections, setConnections] = useState<YouTubeOAuthConnection[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [growth, setGrowth] = useState<YouTubeGrowthResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activePlatformFilter, setActivePlatformFilter] = useState("all");
-  const { t, dir, language } = useLanguage();
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoMetrics, setDemoMetrics] = useState<PostMetric[]>([]);
+  const [demoConnections, setDemoConnections] = useState<SocialConnection[]>([]);
 
-  const fetchMetrics = useCallback(async () => {
+  const isArabic = language === "ar";
+  const selected = connections.find((item) => item.id === selectedId) ?? null;
+
+  const loadOverview = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      // Resolve demo mode before any owner-only API request.
+      if (await isDemoEnabled()) {
+        const [metricsResult, connectionsResult] = await Promise.all([loadMetrics(), loadConnections()]);
+        setDemoMode(true);
+        setDemoMetrics(metricsResult.data);
+        setDemoConnections(connectionsResult.data);
+        setConnections([]);
+        setSelectedId(null);
+        setGrowth(null);
+        return;
+      }
+      setDemoMode(false);
+      setDemoMetrics([]);
+      setDemoConnections([]);
+      const linked = await listYouTubeOAuthConnections();
+      setConnections(linked);
+      const activeId = linked.some((item) => item.id === selectedId)
+        ? selectedId
+        : linked[0]?.id ?? null;
+      setSelectedId(activeId);
+      if (activeId === null) {
+        setGrowth(null);
+        return;
+      }
+      const report = await getYouTubeGrowth(activeId);
+      setGrowth(report);
+    } catch (err) {
+      setGrowth(null);
+      setError(err instanceof ApiError ? err.message : (isArabic ? "تعذر تحميل بيانات القناة." : "Could not load channel data."));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [selectedId, isArabic]);
+
+  useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const points = useMemo(() => growth?.daily.slice(-28) ?? [], [growth]);
+  const hasData = points.some((point) => point.views !== null || point.subscribers_gained !== null || point.subscribers_lost !== null);
+  const latestPoint = points[points.length - 1] ?? null;
+  const totalViews = latestPoint?.views ?? null;
+  const gained = latestPoint?.subscribers_gained ?? null;
+  const lost = latestPoint?.subscribers_lost ?? null;
+  const chartData = points.map((point) => ({
+    date: dateLabel(point.date, language),
+    views: point.views,
+  }));
+
+  const changeChannel = async (id: number) => {
+    setSelectedId(id);
     setLoading(true);
     setError(null);
     try {
-      const { data } = await loadMetrics();
-      setMetrics(data);
+      setGrowth(await getYouTubeGrowth(id));
     } catch (err) {
-      setMetrics(null);
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : language === "ar"
-            ? "تعذر تحميل البيانات."
-            : "Could not load the data.",
-      );
+      setGrowth(null);
+      setError(err instanceof ApiError ? err.message : (isArabic ? "تعذر تحميل بيانات القناة." : "Could not load channel data."));
     } finally {
       setLoading(false);
     }
-  }, [language]);
-
-  useEffect(() => {
-    void fetchMetrics();
-  }, [fetchMetrics]);
-
-  const posts = metrics ?? [];
-  const filteredPosts = posts.filter((m) =>
-    activePlatformFilter === "all" ? true : m.platform === activePlatformFilter,
-  );
-  const chartData = weekdaySeries(posts, language);
-
-  const renderPlatformIcon = (platform: string) => {
-    switch (platform.toLowerCase()) {
-      case "linkedin":
-        return <Linkedin className="w-4 h-4 text-sky-400" />;
-      case "youtube":
-        return <Youtube className="w-4 h-4 text-red-500" />;
-      case "instagram":
-        return <Instagram className="w-4 h-4 text-pink-400" />;
-      default:
-        return <Mail className="w-4 h-4 text-zinc-400" />;
-    }
   };
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="space-y-8"
-      dir={dir}
-    >
-      <div
-        className={`flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-          dir === "rtl" ? "text-right" : "text-left"
-        }`}
-      >
-        <div>
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">{t.overviewTitle}</h1>
-          <p className="text-sm text-zinc-400 mt-1">{t.overviewSubtitle}</p>
+  const cards = [
+    { label: isArabic ? "مشاهدات أحدث يوم مُبلّغ" : "Views · latest reported day", value: compact(totalViews), icon: Eye },
+    { label: isArabic ? "مشتركون مكتسبون · أحدث يوم" : "Subscribers gained · latest day", value: compact(gained), icon: Users },
+    { label: isArabic ? "مشتركون مفقودون · أحدث يوم" : "Subscribers lost · latest day", value: compact(lost), icon: Activity },
+  ];
+
+  if (demoMode) {
+    const demoViews = demoMetrics.reduce((sum, item) => sum + (item.views || 0), 0);
+    const demoLikes = demoMetrics.reduce((sum, item) => sum + (item.likes || 0), 0);
+    const demoCards = [
+      { label: isArabic ? "إجمالي المشاهدات" : "Total views", value: compact(demoViews), icon: Eye },
+      { label: isArabic ? "إجمالي الإعجابات" : "Total likes", value: compact(demoLikes), icon: Activity },
+      { label: isArabic ? "المنشورات التجريبية" : "Demo posts", value: compact(demoMetrics.length), icon: Users },
+    ];
+    return (
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-7" dir={dir}>
+        <div className="flex items-center justify-between gap-4">
+          <div><p className="text-[10px] uppercase tracking-[.22em] text-[#60A5FA] font-bold">NEXTTAKE / DEMO</p>
+            <h1 className="mt-2 text-3xl font-extrabold text-white">{isArabic ? "نظرة عامة تجريبية" : "Demo overview"}</h1>
+            <p className="mt-1 text-sm text-slate-400">{isArabic ? "استكشف NextTake ببيانات توضيحية دون الاتصال بخادم API الحقيقي." : "Explore NextTake with sample data, without contacting the live API server."}</p></div>
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300">DEMO MODE</span>
         </div>
-        <button
-          onClick={() => void fetchMetrics()}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 border border-border hover:border-zinc-800 text-zinc-300 hover:text-white text-xs font-semibold transition-all self-start md:self-auto cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          {t.refreshBtn}
-        </button>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {demoCards.map((card) => { const Icon = card.icon; return <div key={card.label} className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5"><div className="flex items-center justify-between"><span className="text-xs text-slate-400">{card.label}</span><Icon size={17} className="text-[#60A5FA]" /></div><p className="mt-5 text-3xl font-bold text-white">{card.value}</p></div>; })}
+        </div>
+        <section className="space-y-3 rounded-2xl border border-[#252B36] bg-[#11151D] p-6">
+          <h2 className="font-bold text-white">{isArabic ? "أمثلة من مساحة العمل" : "Sample workspace activity"}</h2>
+          {demoConnections.length > 0 && <p className="text-xs text-slate-400">{isArabic ? "الحسابات التجريبية: " : "Sample accounts: "}{demoConnections.map((item) => item.account_name).join(", ")}</p>}
+          {demoMetrics.length === 0 ? <p className="text-sm text-slate-500">{isArabic ? "لا توجد بيانات تجريبية متاحة." : "No sample data is available."}</p> : demoMetrics.slice(0, 6).map((item) => <div key={item.id} className="flex items-center justify-between gap-4 rounded-xl border border-[#252B36] bg-black/20 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-200">{item.title || item.content_snippet || item.platform}</p><p className="mt-1 text-[10px] text-slate-500">{item.platform}</p></div><span className="shrink-0 text-xs text-slate-400">{compact(item.views)} views</span></div>)}
+          <p className="text-[10px] text-slate-500">{isArabic ? "هذه بيانات تجريبية وليست بيانات قناة حقيقية." : "Sample data only — not real channel analytics."}</p>
+        </section>
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
+      className="space-y-7" dir={dir}>
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${dir === "rtl" ? "text-right" : "text-left"}`}>
+        <div>
+          <p className="text-[10px] uppercase tracking-[.22em] text-[#60A5FA] font-bold">NEXTTAKE / WORKSPACE</p>
+          <h1 className="text-3xl font-extrabold text-white tracking-tight mt-2">{isArabic ? "نظرة عامة على القناة" : "Channel overview"}</h1>
+          <p className="text-sm text-slate-400 mt-1">{isArabic ? "ملخص مبني على تقارير YouTube Analytics المحفوظة لقناتك." : "A snapshot built from your stored YouTube Analytics reports."}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {connections.length > 1 && (
+            <select value={selectedId ?? ""} onChange={(event) => void changeChannel(Number(event.target.value))}
+              aria-label={isArabic ? "اختر القناة" : "Select channel"}
+              className="h-10 max-w-[220px] rounded-xl border border-[#252B36] bg-[#11151D] px-3 text-xs text-slate-200">
+              {connections.map((item) => <option key={item.id} value={item.id}>{item.account_name ?? item.external_account_id}</option>)}
+            </select>
+          )}
+          <button type="button" onClick={() => void loadOverview(true)} disabled={loading || refreshing}
+            className="h-10 px-4 rounded-xl border border-[#252B36] bg-[#11151D] text-xs font-semibold text-slate-300 hover:text-white hover:border-[#3B82F6]/50 disabled:opacity-50 inline-flex items-center gap-2">
+            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> {isArabic ? "تحديث" : "Refresh"}
+          </button>
+        </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 flex items-start gap-3"
-        >
-          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-rose-300">{t.errorTitle}</p>
-            <p className="text-xs text-rose-200/80 leading-relaxed">{error}</p>
-            <button
-              onClick={() => void fetchMetrics()}
-              className="mt-2 px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/30 text-[11px] font-bold text-rose-200 hover:bg-rose-500/30 transition-colors cursor-pointer"
-            >
-              {t.errorRetry}
-            </button>
-          </div>
-        </div>
+      {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 flex gap-3 text-sm text-rose-200">
+        <AlertTriangle size={18} className="shrink-0" /> <span>{error}</span>
+      </div>}
+
+      {!loading && connections.length === 0 && (
+        <section className="rounded-2xl border border-[#252B36] bg-[#11151D] p-8 text-center">
+          <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-[#3B82F6]/10 text-[#60A5FA] grid place-items-center"><BarChart3 size={22} /></div>
+          <h2 className="text-lg font-bold text-white">{isArabic ? "ابدأ بربط قناة YouTube" : "Connect your YouTube channel"}</h2>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-slate-400">{isArabic ? "اربط القناة بموافقتك عبر Google OAuth حتى نتمكن من عرض بيانات YouTube Analytics الخاصة بك." : "Authorize your channel through Google OAuth to view your private YouTube Analytics reports."}</p>
+          <Link href="/integrations" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#3B82F6] px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">
+            {isArabic ? "ربط قناة" : "Connect channel"} <ArrowUpRight size={15} />
+          </Link>
+        </section>
       )}
 
-      <DashboardKPIs posts={metrics} loading={loading} />
+      {!loading && connections.length > 0 && !hasData && (
+        <section className="rounded-2xl border border-[#3B82F6]/25 bg-[#11151D] p-7">
+          <h2 className="text-lg font-bold text-white">{isArabic ? "قناتك متصلة، لكن لا توجد تقارير محفوظة بعد" : "Your channel is connected, but no reports are stored yet"}</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-400">{isArabic ? "تبدأ المزامنة الأولى تلقائيًا بعد ربط القناة إذا كان التفويض يسمح بالمزامنة الخلفية. إذا لم تظهر البيانات بعد قليل، افتح Analytics وشغّل المزامنة يدويًا. لن نعرض أرقامًا تجريبية." : "The first sync is queued automatically after linking when background authorization is available. If no data appears after a short wait, open Analytics and run a manual sync. We never show demo numbers."}</p>
+          <Link href="/analytics" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#3B82F6] px-5 py-3 text-sm font-bold text-white hover:bg-blue-500">
+            {isArabic ? "فتح التحليلات ومزامنة البيانات" : "Open analytics & sync"} <ArrowUpRight size={15} />
+          </Link>
+        </section>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div
-          className={`rounded-2xl border border-border glass-panel p-6 lg:col-span-2 flex flex-col justify-between min-h-[320px] lg:h-[420px] ${
-            dir === "rtl" ? "text-right" : "text-left"
-          }`}
-        >
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-primary" />
-              <h3 className="font-bold text-white text-base">{t.chartTitle}</h3>
+      {(loading || hasData) && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {cards.map((card) => {
+              const Icon = card.icon;
+              return <div key={card.label} className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5">
+                <div className="flex items-center justify-between"><span className="text-xs text-slate-400">{card.label}</span><Icon size={17} className="text-[#60A5FA]" /></div>
+                <p className="mt-5 text-3xl font-bold text-white tabular-nums">{loading ? "…" : card.value}</p>
+              </div>;
+            })}
+          </div>
+
+          <section className="rounded-2xl border border-[#252B36] bg-[#11151D] p-5 sm:p-6">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div><h2 className="font-bold text-white">{isArabic ? "اتجاه المشاهدات" : "Views trend"}</h2>
+                <p className="mt-1 text-xs text-slate-500">{isArabic ? `أحدث يوم متاح: ${latestPoint?.date ?? "—"} · قد تتأخر معالجة YouTube من 48 إلى 72 ساعة · القيم اليومية الخام` : `Latest available report day: ${latestPoint?.date ?? "—"} · YouTube processing may lag 48–72 hours · raw daily values`}</p></div>
+              <span className="rounded-lg border border-[#252B36] px-2.5 py-1 text-[10px] text-slate-400">{growth?.report_timezone ?? "America/Los_Angeles"}</span>
             </div>
-            <div className="flex gap-2">
-              <span className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-                <span className="w-2.5 h-2.5 rounded-sm bg-primary block"></span> {t.chartViews}
-              </span>
-              <span className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-                <span className="w-2.5 h-2.5 rounded-sm bg-accent block"></span>{" "}
-                {t.chartInteraction}
-              </span>
+            <div className="h-[280px]">
+              {loading ? <div className="h-full animate-pulse rounded-xl bg-white/[0.03]" /> : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData}>
+                    <defs><linearGradient id="nexttake-views" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.35} /><stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                    </linearGradient></defs>
+                    <CartesianGrid stroke="#252B36" strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="date" stroke="#64748b" tickLine={false} axisLine={false} fontSize={10} />
+                    <YAxis stroke="#64748b" tickLine={false} axisLine={false} fontSize={10} tickFormatter={compact} />
+                    <Tooltip contentStyle={{ background: "#090B10", border: "1px solid #252B36", borderRadius: 12, color: "#E5E7EB" }} />
+                    <Area type="monotone" dataKey="views" stroke="#3B82F6" strokeWidth={2} fill="url(#nexttake-views)" connectNulls={false} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
             </div>
-          </div>
-
-          <div className="flex-1 min-h-0">
-            {chartData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-center text-xs text-zinc-500 px-8">
-                {t.chartEmpty}
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="interactionGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="label"
-                    stroke="#52525b"
-                    fontSize={10}
-                    tickLine={false}
-                    axisLine={false}
-                    dy={10}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#121215",
-                      borderColor: "#27272a",
-                      borderRadius: "12px",
-                      color: "#ffffff",
-                      textAlign: dir === "rtl" ? "right" : "left",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="views"
-                    stroke="var(--primary)"
-                    strokeWidth={2}
-                    fill="url(#viewsGrad)"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="interaction"
-                    stroke="var(--accent)"
-                    strokeWidth={2}
-                    fill="url(#interactionGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        <div
-          className={`rounded-2xl border border-border glass-panel p-6 flex flex-col justify-between min-h-[320px] lg:h-[420px] ${
-            dir === "rtl" ? "text-right" : "text-left"
-          }`}
-        >
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-5 h-5 text-primary pulse-glowing-indicator" />
-              <h3 className="font-bold text-white text-base">{t.aiReportTitle}</h3>
-            </div>
-            <p className="text-xs font-bold text-zinc-300">{t.aiEmptyTitle}</p>
-            <p className="text-xs text-zinc-500 leading-relaxed mt-1">{t.aiEmptyBody}</p>
-          </div>
-          <div className="pt-4 border-t border-border/50">
-            <span className="text-[10px] text-zinc-600">{t.aiUpdatedTime}</span>
-          </div>
-        </div>
-      </div>
-
-      <div
-        className={`rounded-2xl border border-border glass-panel p-6 ${
-          dir === "rtl" ? "text-right" : "text-left"
-        }`}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-primary" />
-            <h3 className="font-bold text-white text-base">{t.recentContentTitle}</h3>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {["all", "linkedin", "youtube", "instagram"].map((plat) => (
-              <button
-                key={plat}
-                onClick={() => setActivePlatformFilter(plat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  activePlatformFilter === plat
-                    ? "bg-primary text-white"
-                    : "bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-border"
-                }`}
-              >
-                {plat === "all" ? t.filterAll : plat.charAt(0).toUpperCase() + plat.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="h-40 flex items-center justify-center text-sm text-zinc-500 gap-2">
-            <span className="animate-spin rounded-full h-4 w-4 border border-zinc-500 border-t-transparent"></span>
-            {t.loadingContent}
-          </div>
-        ) : filteredPosts.length === 0 ? (
-          <div className="h-40 flex items-center justify-center text-sm text-zinc-500 text-center px-6">
-            {t.noPostsYet}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
-              <thead>
-                <tr className="border-b border-border text-zinc-500 pb-3">
-                  <th
-                    className={`pb-3 ${dir === "rtl" ? "pr-2 text-right" : "pl-2 text-left"} font-medium`}
-                  >
-                    {t.tablePost}
-                  </th>
-                  <th className={`pb-3 ${dir === "rtl" ? "text-right" : "text-left"} font-medium`}>
-                    {t.tablePlatform}
-                  </th>
-                  <th className={`pb-3 ${dir === "rtl" ? "text-left" : "text-right"} font-medium`}>
-                    {t.tableViews}
-                  </th>
-                  <th className={`pb-3 ${dir === "rtl" ? "text-left" : "text-right"} font-medium`}>
-                    {t.tableLikes}
-                  </th>
-                  <th className={`pb-3 ${dir === "rtl" ? "text-left" : "text-right"} font-medium`}>
-                    {t.tableEngagement}
-                  </th>
-                  <th
-                    className={`pb-3 ${dir === "rtl" ? "text-left pl-2" : "text-right pr-2"} font-medium`}
-                  >
-                    {t.tableSentiment}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/40 text-zinc-300">
-                {filteredPosts.map((post) => {
-                  const engagement =
-                    post.views > 0
-                      ? `${(((post.likes + post.comments + post.shares) / post.views) * 100).toFixed(1)}%`
-                      : "—";
-
-                  return (
-                    <tr key={post.id} className="hover:bg-zinc-900/30 transition-colors">
-                      <td
-                        className={`py-4 ${dir === "rtl" ? "pr-2 text-right" : "pl-2 text-left"} max-w-xs md:max-w-md`}
-                      >
-                        <p className="font-bold text-white truncate">{post.title || "—"}</p>
-                        <p className="text-zinc-500 text-[10px] truncate mt-0.5">
-                          {post.content_snippet}
-                        </p>
-                      </td>
-                      <td className={`py-4 ${dir === "rtl" ? "text-right" : "text-left"}`}>
-                        <div className="flex items-center gap-1.5 justify-start">
-                          {renderPlatformIcon(post.platform)}
-                          <span className="capitalize">{post.platform}</span>
-                        </div>
-                      </td>
-                      <td
-                        className={`py-4 ${dir === "rtl" ? "text-left" : "text-right"} font-mono font-bold text-white tabular-nums`}
-                      >
-                        {post.views.toLocaleString("en-US")}
-                      </td>
-                      <td
-                        className={`py-4 ${dir === "rtl" ? "text-left" : "text-right"} font-mono tabular-nums`}
-                      >
-                        {post.likes.toLocaleString("en-US")}
-                      </td>
-                      <td
-                        className={`py-4 ${dir === "rtl" ? "text-left" : "text-right"} font-mono text-emerald-400 tabular-nums`}
-                      >
-                        {engagement}
-                      </td>
-                      <td
-                        className={`py-4 ${dir === "rtl" ? "text-left pl-2" : "text-right pr-2"}`}
-                      >
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold ${
-                            post.sentiment === "positive"
-                              ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
-                              : "bg-zinc-800 border border-zinc-700 text-zinc-400"
-                          }`}
-                        >
-                          {post.sentiment === "positive" ? t.sentimentPositive : t.sentimentOther}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+          </section>
+          <p className="text-[10px] text-slate-500">
+            {isArabic
+              ? `المصدر: YouTube Analytics API. نعرض مؤشرات YouTube الخام دون جمعها أو اشتقاق درجات إضافية قبل استيفاء متطلبات سياسة YouTube. تواريخ التقارير بتوقيت المحيط الهادئ (PT)؛ أوقات التحديث حسب جهازك. آخر مزامنة: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString("ar-EG") : "غير متاحة"}.`
+              : `Source: YouTube Analytics API. Raw YouTube metrics are shown without custom aggregation or derived scores until the required YouTube policy approval is in place. Report dates use Pacific Time (PT); refresh timestamps use your device timezone. Last sync: ${selected?.last_synced_at ? new Date(selected.last_synced_at).toLocaleString() : "not available"}.`}
+          </p>
+        </>
+      )}
     </motion.div>
   );
 }

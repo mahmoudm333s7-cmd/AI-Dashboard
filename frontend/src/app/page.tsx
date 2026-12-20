@@ -9,6 +9,7 @@ import {
   BarChart3, 
   Share2, 
   Brain,
+  Activity,
   ArrowLeft,
   ArrowRight,
   Globe
@@ -24,26 +25,26 @@ export default function LandingPage() {
 
   const features = [
     {
-      title: language === "ar" ? "تحليلات ذكية ومرئية" : "Visual & Intelligent Analytics",
-      description: language === "ar" ? "رسوم بيانية تفاعلية (Recharts) ومؤشرات أداء دقيقة لتتبع التفاعل والمشاهدات فورياً." : "Interactive dynamic charts and KPIs to monitor views, interaction, and sentiment trends in real-time.",
+      title: language === "ar" ? "تحليلات YouTube الخاصة" : "Owner-authorized YouTube analytics",
+      description: language === "ar" ? "اربط قناتك بموافقتك واعرض تقارير الأداء التي توفرها YouTube Analytics." : "Connect your channel with consent and view reports supplied by YouTube Analytics.",
       icon: BarChart3,
-      color: "#8b5cf6"
+      color: "#3b82f6"
     },
     {
-      title: language === "ar" ? "صناعة المحتوى بالـ AI" : "AI Content Generation",
-      description: language === "ar" ? "اكتب منشوراتك بمساعدة AI واستعرض شكلها المباشر على LinkedIn ويوتيوب وانستجرام." : "Draft high-value social media posts with specialized LLM prompts and preview them live.",
-      icon: Sparkles,
-      color: "#6366f1"
+      title: language === "ar" ? "متابعة النمو التاريخي" : "Historical growth tracking",
+      description: language === "ar" ? "تابع المشاهدات واكتساب المشتركين عبر الأيام المتاحة دون اختلاق بيانات مفقودة." : "Track views and subscriber changes across available report days without fabricated data.",
+      icon: Activity,
+      color: "#60a5fa"
     },
     {
-      title: language === "ar" ? "ذاكرة المساعد الخاصة" : "Personalized AI Memory",
-      description: language === "ar" ? "نظام حفظ وتذكر لأسلوب صياغتك وجمهورك المستهدف لتقديم نتائج شديدة التخصيص." : "A dedicated context engine remembering your custom tone, writing style, and target audience.",
+      title: language === "ar" ? "رؤى AI بعد موافقة YouTube" : "AI insights after YouTube approval",
+      description: language === "ar" ? "سيتم تفعيلها بعد استيفاء متطلبات YouTube للمقاييس المشتقة، وتظل اختيارية." : "Enabled only after the API project meets YouTube's derived-metrics requirements; always optional.",
       icon: Brain,
-      color: "#10b981"
+      color: "#93c5fd"
     },
     {
-      title: language === "ar" ? "أتمتة ذكية عبر n8n" : "n8n Automation Engine",
-      description: language === "ar" ? "ربط وتأمين أتمتة البث والنشر التلقائي لمنشوراتك عبر خادم n8n والويب هوكس." : "Secure webhook integrations triggering robust publish and notify workflows on your n8n server.",
+      title: language === "ar" ? "وصول آمن للبيانات" : "Read-only, consent-based access",
+      description: language === "ar" ? "لا نطلب كلمة مرور YouTube؛ الربط يتم عبر Google OAuth بصلاحيات القراءة فقط." : "We never ask for your YouTube password. Channel access uses read-only Google OAuth.",
       icon: Share2,
       color: "#3b82f6"
     }
@@ -157,6 +158,7 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="h-16 flex items-center justify-center border-t border-border/10 text-[10px] text-zinc-550 z-10">
         {t.footerRights}
+      <div className="mt-4 flex justify-center gap-5 text-xs text-slate-500"><Link href="/privacy" className="hover:text-blue-400 underline">Privacy Policy</Link><Link href="/terms" className="hover:text-blue-400 underline">Terms of Service</Link><a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="hover:text-blue-400 underline">YouTube Terms</a></div>
       </footer>
       
     </div>

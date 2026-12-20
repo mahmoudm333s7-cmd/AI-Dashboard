@@ -42,7 +42,7 @@ export default function LoginPage() {
     <main className="min-h-screen bg-background bg-grid-pattern flex items-center justify-center px-5 py-12">
       <div className="w-full max-w-md rounded-3xl border border-border glass-panel p-8 space-y-7">
         <div className="space-y-2 text-center">
-          <p className="text-xs uppercase tracking-[0.25em] text-primary font-bold">AI Dashboard</p>
+          <p className="text-xs uppercase tracking-[0.25em] text-primary font-bold">NextTake</p>
           <h1 className="text-3xl font-extrabold text-white">Welcome back</h1>
           <p className="text-sm text-zinc-400">Sign in to access your connected accounts and analytics.</p>
         </div>

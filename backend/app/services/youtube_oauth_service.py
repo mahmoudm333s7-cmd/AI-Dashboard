@@ -12,6 +12,7 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import settings
+from app.services.youtube_service import consume_youtube_data_api_quota
 
 GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
@@ -26,6 +27,10 @@ YOUTUBE_OAUTH_SCOPES = (
 
 class OAuthProviderError(Exception):
     """A safe, non-sensitive provider integration failure."""
+
+
+class OAuthReauthorizationRequired(OAuthProviderError):
+    """Google has rejected a refresh credential and user consent is required again."""
 
 
 def oauth_is_configured() -> bool:
@@ -114,6 +119,7 @@ async def exchange_authorization_code(code: str, code_verifier: str) -> dict[str
 
 
 async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
+    await consume_youtube_data_api_quota("channels")
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.get(
@@ -121,6 +127,8 @@ async def fetch_owned_channels(access_token: str) -> list[dict[str, Any]]:
                 params={"part": "id,snippet", "mine": "true", "maxResults": 50},
                 headers={"Authorization": f"Bearer {access_token}"},
             )
+        if response.status_code == 401:
+            raise OAuthReauthorizationRequired("The Google authorization must be renewed.")
         if response.status_code != 200:
             raise OAuthProviderError("YouTube could not confirm the authorized channel.")
         payload = response.json()
@@ -157,6 +165,13 @@ async def refresh_access_token(refresh_token: str) -> dict[str, Any]:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(GOOGLE_TOKEN_ENDPOINT, data=data)
+        if response.status_code == 400:
+            try:
+                error_code = response.json().get("error")
+            except (ValueError, AttributeError):
+                error_code = None
+            if error_code == "invalid_grant":
+                raise OAuthReauthorizationRequired("The Google authorization must be renewed.")
         if response.status_code != 200:
             raise OAuthProviderError("Google rejected the refresh token.")
         payload = response.json()

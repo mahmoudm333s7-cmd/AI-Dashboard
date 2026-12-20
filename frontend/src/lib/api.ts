@@ -180,8 +180,8 @@ export interface YouTubeDailyGrowthPoint {
   views: number | null;
   subscribers_gained: number | null;
   subscribers_lost: number | null;
-  net_subscribers: number | null;
-  cumulative_net_subscriber_change: number | null;
+  net_subscribers?: number | null;
+  cumulative_net_subscriber_change?: number | null;
 }
 
 export interface YouTubeMonthlyGrowthPoint {
@@ -200,7 +200,17 @@ export interface YouTubeGrowthResponse {
   latest_available_date: string | null;
   daily: YouTubeDailyGrowthPoint[];
   monthly: YouTubeMonthlyGrowthPoint[];
+  derived_metrics_approved?: boolean;
   note: string;
+}
+
+export interface YouTubeAnalyticsCapabilities {
+  derived_metrics_approved: boolean;
+  report_timezone: string;
+}
+
+export function getYouTubeAnalyticsCapabilities(): Promise<YouTubeAnalyticsCapabilities> {
+  return apiRequest<YouTubeAnalyticsCapabilities>("/youtube/analytics/capabilities");
 }
 
 export interface YouTubeTopVideo {
@@ -227,12 +237,16 @@ export async function syncYouTubeAnalytics(
 
 export function getYouTubeGrowth(
   connectionId: number,
-  startDate: string,
-  endDate: string,
+  startDate?: string,
+  endDate?: string,
 ): Promise<YouTubeGrowthResponse> {
-  const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+  const query = new URLSearchParams();
+  if (startDate) query.set("start_date", startDate);
+  if (endDate) query.set("end_date", endDate);
+  const queryString = query.toString();
+  const suffix = queryString ? `?${queryString}` : "";
   return apiRequest<YouTubeGrowthResponse>(
-    `/youtube/analytics/${connectionId}/growth?${query.toString()}`,
+    `/youtube/analytics/${connectionId}/growth${suffix}`,
   );
 }
 

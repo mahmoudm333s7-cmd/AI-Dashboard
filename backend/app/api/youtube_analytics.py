@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from contextlib import asynccontextmanager
 import secrets
 
@@ -25,6 +26,8 @@ from app.models.models import (
 from app.services.statistics_service import describe, public_engagement_rate
 from app.services.ai_service import AIService
 from app.core.config import settings
+from app.core.provider_limits import enforce_youtube_sync_budget
+from app.core.provider_limits import enforce_gemini_budget
 from app.services.youtube_analytics_service import (
     ReauthorizationRequired,
     sync_youtube_reports,
@@ -86,7 +89,7 @@ async def sync_channel_analytics(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
     latest_allowed_date = today - timedelta(days=1)
     default_end_date = today - timedelta(days=3)
     selected_end = end_date or default_end_date
@@ -119,6 +122,7 @@ async def sync_channel_analytics(
             detail="Sync windows are limited to 365 days. Run multiple bounded backfills for older history.",
         )
 
+    await enforce_youtube_sync_budget(current_user.id)
     async with _connection_sync_lock(connection.id):
         run = YouTubeSyncRun(
             user_id=current_user.id,
@@ -157,12 +161,16 @@ async def sync_channel_analytics(
                 db.add(channel_metadata)
             channel_metadata.last_synced_at = run.completed_at
             await db.commit()
+        except HTTPException:
+            await db.rollback()
+            raise
         except ReauthorizationRequired:
             await db.rollback()
             failed_run = await db.get(YouTubeSyncRun, run.id)
             failed_connection = await db.get(YouTubeOAuthConnection, connection.id)
             if failed_connection:
                 failed_connection.status = "reauthorization_required"
+                failed_connection.reauthorization_required_at = failed_connection.reauthorization_required_at or datetime.now(timezone.utc)
             if failed_run:
                 failed_run.status = "reauthorization_required"
                 failed_run.error_code = "reauthorization_required"
@@ -210,6 +218,14 @@ async def sync_channel_analytics(
         }
 
 
+@router.get("/capabilities")
+async def get_analytics_capabilities(current_user: User = Depends(get_current_user)):
+    return {
+        "derived_metrics_approved": settings.YOUTUBE_DERIVED_METRICS_APPROVED,
+        "report_timezone": "America/Los_Angeles",
+    }
+
+
 @router.get("/{connection_id}/growth")
 async def get_channel_growth(
     connection_id: int,
@@ -230,72 +246,77 @@ async def get_channel_growth(
     result = await db.execute(query.order_by(YouTubeDailyAnalytics.report_date.asc()))
     records = result.scalars().all()
 
-    daily = []
-    monthly_map: dict[str, dict] = {}
-    cumulative = 0
-    cumulative_contiguous = True
-    for record in records:
-        gained = record.subscribers_gained
-        lost = record.subscribers_lost
-        net = gained - lost if gained is not None and lost is not None else None
-        if net is None:
-            cumulative_contiguous = False
-            cumulative_value = None
-        elif cumulative_contiguous:
-            cumulative += net
-            cumulative_value = cumulative
-        else:
-            cumulative_value = None
-
-        daily.append({
+    # Raw daily values are safe to display directly from the YouTube Analytics API.
+    # Sums, net changes, cumulative values and custom statistics stay disabled unless
+    # the API project owner has accepted the applicable YouTube policy amendment.
+    daily = [
+        {
             "date": record.report_date,
             "views": record.views,
-            "subscribers_gained": gained,
-            "subscribers_lost": lost,
-            "net_subscribers": net,
-            "cumulative_net_subscriber_change": cumulative_value,
-        })
-
-        month_key = record.report_date.strftime("%Y-%m")
-        bucket = monthly_map.setdefault(month_key, {
-            "month": month_key,
-            "views_values": [],
-            "gained_values": [],
-            "lost_values": [],
-            "reported_days": 0,
-            "views_days": 0,
-            "subscriber_metric_days": 0,
-        })
-        bucket["reported_days"] += 1
-        if record.views is not None:
-            bucket["views_values"].append(record.views)
-            bucket["views_days"] += 1
-        if gained is not None:
-            bucket["gained_values"].append(gained)
-        if lost is not None:
-            bucket["lost_values"].append(lost)
-        if gained is not None and lost is not None:
-            bucket["subscriber_metric_days"] += 1
-
+            "subscribers_gained": record.subscribers_gained,
+            "subscribers_lost": record.subscribers_lost,
+        }
+        for record in records
+    ]
     monthly = []
-    for key in sorted(monthly_map):
-        bucket = monthly_map[key]
-        gained_total = sum(bucket["gained_values"]) if bucket["gained_values"] else None
-        lost_total = sum(bucket["lost_values"]) if bucket["lost_values"] else None
-        monthly.append({
-            "month": key,
-            "reported_days": bucket["reported_days"],
-            "views_days": bucket["views_days"],
-            "subscriber_metric_days": bucket["subscriber_metric_days"],
-            "views": sum(bucket["views_values"]) if bucket["views_values"] else None,
-            "subscribers_gained": gained_total,
-            "subscribers_lost": lost_total,
-            "net_subscribers": (
-                gained_total - lost_total
-                if gained_total is not None and lost_total is not None
-                else None
-            ),
-        })
+    if settings.YOUTUBE_DERIVED_METRICS_APPROVED:
+        monthly_map: dict[str, dict] = {}
+        cumulative = 0
+        cumulative_contiguous = True
+        for index, record in enumerate(records):
+            gained = record.subscribers_gained
+            lost = record.subscribers_lost
+            net = gained - lost if gained is not None and lost is not None else None
+            if net is None:
+                cumulative_contiguous = False
+                cumulative_value = None
+            elif cumulative_contiguous:
+                cumulative += net
+                cumulative_value = cumulative
+            else:
+                cumulative_value = None
+            daily[index]["net_subscribers"] = net
+            daily[index]["cumulative_net_subscriber_change"] = cumulative_value
+
+            month_key = record.report_date.strftime("%Y-%m")
+            bucket = monthly_map.setdefault(month_key, {
+                "month": month_key,
+                "views_values": [],
+                "gained_values": [],
+                "lost_values": [],
+                "reported_days": 0,
+                "views_days": 0,
+                "subscriber_metric_days": 0,
+            })
+            bucket["reported_days"] += 1
+            if record.views is not None:
+                bucket["views_values"].append(record.views)
+                bucket["views_days"] += 1
+            if gained is not None:
+                bucket["gained_values"].append(gained)
+            if lost is not None:
+                bucket["lost_values"].append(lost)
+            if gained is not None and lost is not None:
+                bucket["subscriber_metric_days"] += 1
+
+        for key in sorted(monthly_map):
+            bucket = monthly_map[key]
+            gained_total = sum(bucket["gained_values"]) if bucket["gained_values"] else None
+            lost_total = sum(bucket["lost_values"]) if bucket["lost_values"] else None
+            monthly.append({
+                "month": key,
+                "reported_days": bucket["reported_days"],
+                "views_days": bucket["views_days"],
+                "subscriber_metric_days": bucket["subscriber_metric_days"],
+                "views": sum(bucket["views_values"]) if bucket["views_values"] else None,
+                "subscribers_gained": gained_total,
+                "subscribers_lost": lost_total,
+                "net_subscribers": (
+                    gained_total - lost_total
+                    if gained_total is not None and lost_total is not None
+                    else None
+                ),
+            })
 
     return {
         "connection_id": connection_id,
@@ -305,7 +326,11 @@ async def get_channel_growth(
         "latest_available_date": records[-1].report_date if records else None,
         "daily": daily,
         "monthly": monthly,
-        "note": "These are owner-authorized Analytics API reports. Missing dates are not interpolated; cumulative net change stops after the first missing subscriber observation.",
+        "derived_metrics_approved": settings.YOUTUBE_DERIVED_METRICS_APPROVED,
+        "note": (
+            "Raw daily metrics are shown as returned by YouTube Analytics. "
+            "No sums, net changes, or custom statistics are calculated unless the API project has accepted the applicable YouTube policy amendment."
+        ),
     }
 
 
@@ -391,6 +416,8 @@ async def get_video_statistics(
     db: AsyncSession = Depends(get_db),
 ):
     await _owned_connection(db, current_user.id, connection_id)
+    if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
+        raise HTTPException(status_code=403, detail="Custom analytics statistics are disabled until the YouTube analytics policy amendment is accepted for this API project.")
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
     result = await db.execute(
@@ -429,6 +456,8 @@ async def get_saved_ai_insight(
     db: AsyncSession = Depends(get_db),
 ):
     await _owned_connection(db, current_user.id, connection_id)
+    if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
+        raise HTTPException(status_code=403, detail="AI insights based on YouTube API data are disabled until the YouTube analytics policy amendment is accepted for this API project.")
     result = await db.execute(
         select(YouTubeAIInsight).where(
             YouTubeAIInsight.connection_id == connection_id,
@@ -461,8 +490,11 @@ async def generate_ai_insight(
     db: AsyncSession = Depends(get_db),
 ):
     connection = await _owned_connection(db, current_user.id, connection_id)
+    await enforce_youtube_sync_budget(current_user.id)
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="start_date must be on or before end_date.")
+    if not settings.YOUTUBE_DERIVED_METRICS_APPROVED:
+        raise HTTPException(status_code=403, detail="AI insights based on YouTube API data are disabled until the YouTube analytics policy amendment is accepted for this API project.")
     if not settings.GEMINI_API_KEY:
         raise HTTPException(
             status_code=503,
@@ -482,6 +514,7 @@ async def generate_ai_insight(
             detail="AI insight limit reached. You can generate up to three reports per user in 24 hours.",
         )
 
+    await enforce_gemini_budget(current_user.id)
     daily_result = await db.execute(
         select(YouTubeDailyAnalytics).where(
             YouTubeDailyAnalytics.connection_id == connection.id,

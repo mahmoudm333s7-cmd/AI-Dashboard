@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest, clearAuthToken } from "@/lib/api";
+import { API_BASE_URL, apiRequest, clearAuthToken } from "@/lib/api";
 import { Bell, Globe, LogOut, Search, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/LanguageContext";
 
 export default function Topbar() {
   const [serverOnline, setServerOnline] = useState(false);
+  const [currentUser, setCurrentUser] = useState<{ full_name?: string | null; email?: string | null } | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const router = useRouter();
   const { language, setLanguage, t, dir } = useLanguage();
@@ -22,11 +23,14 @@ export default function Topbar() {
     let mounted = true;
     const checkServer = async () => {
       try {
-        const res = await fetch("http://localhost:8000/", { cache: "no-store" });
+        const res = await fetch(`${API_BASE_URL.replace(/\/$/, "")}/health`, { cache: "no-store", credentials: "include" });
         if (mounted) setServerOnline(res.ok);
       } catch { if (mounted) setServerOnline(false); }
     };
     void checkServer();
+    void apiRequest<{ full_name?: string | null; email?: string | null }>("/auth/me")
+      .then((user) => { if (mounted) setCurrentUser(user); })
+      .catch(() => { if (mounted) setCurrentUser(null); });
     const interval = setInterval(checkServer, 30000);
     return () => { mounted = false; clearInterval(interval); };
   }, []);
@@ -68,8 +72,8 @@ export default function Topbar() {
         </div>
 
         <div className={`hidden sm:flex items-center gap-2.5 ${dir === "rtl" ? "border-r pr-3" : "border-l pl-3"} border-white/[0.08]`}>
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#172b40] border border-[#3B82F6]/25 flex items-center justify-center text-[10px] font-bold text-[#DBEAFE]">MK</div>
-          <div className="hidden lg:block"><p className="text-[11px] font-semibold text-slate-200">{t.userTitle}</p><p className="text-[9px] text-slate-600 mt-0.5">{t.userRole}</p></div>
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#172b40] border border-[#3B82F6]/25 flex items-center justify-center text-[10px] font-bold text-[#DBEAFE]">{(currentUser?.full_name || currentUser?.email || "NT").trim().slice(0, 2).toUpperCase()}</div>
+          <div className="hidden lg:block"><p className="text-[11px] font-semibold text-slate-200">{currentUser?.full_name || currentUser?.email || (language === "ar" ? "حسابي" : "My account")}</p><p className="text-[9px] text-slate-600 mt-0.5">{t.userRole}</p></div>
           <ChevronDown size={13} className="text-slate-600" />
         </div>
         <button type="button" onClick={signOut} title={language === "ar" ? "تسجيل الخروج" : "Sign out"} aria-label={language === "ar" ? "تسجيل الخروج" : "Sign out"} className="w-9 h-9 rounded-lg border border-white/[0.07] bg-white/[0.025] text-slate-500 hover:text-rose-300 hover:border-rose-400/25 hover:bg-rose-400/[0.06] flex items-center justify-center transition-colors">

@@ -6,7 +6,7 @@ from typing import List
 INSECURE_SECRET_KEYS = {"", "change-me", "changeme", "supersecretkey", "secret"}
 
 class Settings(BaseSettings):
-    PROJECT_NAME: str = "Mahmoud Khalaf-Allah Dashboard"
+    PROJECT_NAME: str = "NextTake"
     API_V1_STR: str = "/api/v1"
 
     # =========================
@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4.1-mini"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     CLAUDE_API_KEY: str = ""
 
     # =========================
@@ -52,6 +52,19 @@ class Settings(BaseSettings):
     # Server-side only. Never expose this as a NEXT_PUBLIC variable.
     YOUTUBE_API_KEY: str = ""
     YOUTUBE_CACHE_TTL_SECONDS: int = 600
+    # App-side safety ceiling; keep below the project's currently approved Google quota.
+    YOUTUBE_DAILY_QUOTA_BUDGET: int = 8000
+    YOUTUBE_USER_PER_MINUTE_LIMIT: int = 5
+    YOUTUBE_USER_DAILY_LIMIT: int = 100
+    YOUTUBE_MANUAL_SYNC_PER_MINUTE_LIMIT: int = 1
+    YOUTUBE_MANUAL_SYNC_DAILY_LIMIT: int = 3
+    # Enable only after the YouTube analytics/derived-metrics policy amendment is accepted for this API project.
+    YOUTUBE_DERIVED_METRICS_APPROVED: bool = False
+
+    # Gemini safety budgets are app-side limits, not Google's published free-tier quota.
+    GEMINI_USER_PER_MINUTE_LIMIT: int = 1
+    GEMINI_USER_DAILY_LIMIT: int = 2
+    GEMINI_PROJECT_DAILY_LIMIT: int = 20
 
     # =========================
     # YOUTUBE OWNER OAUTH

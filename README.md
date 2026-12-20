@@ -1,4 +1,4 @@
-# AI Dashboard — Social Analytics Foundation
+# NextTake — YouTube Creator Analytics
 
 A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube channel exploration into a read-only, multi-user social analytics platform.
 
@@ -6,13 +6,13 @@ A bilingual (Arabic/English), RTL-first dashboard evolving from public YouTube c
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0–1 | Repository cleanup, demo mode, CI, account registration/login | Implemented across PRs #1 and #6 |
-| 2 | Security baseline, CORS, provider error handling | Implemented on PR #2; review pending |
-| 3 | YouTube Data API v3 public channel/video integration | Implemented on PR #4; review pending |
-| 4 | Persistent YouTube Analytics ingestion and historical storage | Implemented on PR #7; review pending |
-| 5 | Statistical engine, YouTube owner OAuth and account linking | Implemented on PRs #5 and #6; review pending |
-| 6 | Growth dashboards and date-range analytics | Planned |
-| 7 | Opt-in AI insights and launch controls | Implemented in part on PR #8; review pending |
+| 0–1 | Registration/login, demo mode, CI and base application | Implemented; production verification pending |
+| 2 | Security baseline, CORS, HttpOnly cookies and audit events | Implemented; production configuration pending |
+| 3 | YouTube Data API v3 public channel/video integration | Implemented with shared Redis cache and quota guards |
+| 4 | Owner-authorized YouTube Analytics ingestion and historical storage | Implemented; real Google account validation pending |
+| 5 | OAuth account linking, token encryption, scheduled sync and retention purge | Implemented in code; worker/Beat deployment and live validation pending |
+| 6 | Overview and raw daily analytics views | Implemented; custom derived metrics intentionally gated by YouTube policy approval |
+| 7 | AI insights and launch controls | AI implementation present; YouTube-data insights disabled until required policy approval |
 
 All pull requests remain subject to review. No feature branch should be merged into `main` without explicit approval.
 
@@ -23,7 +23,7 @@ All pull requests remain subject to review. No feature branch should be merged i
 - Channel metadata and public counters.
 - Recent uploads through the channel uploads playlist.
 - Public video views, likes and comments where YouTube makes them available.
-- Server-side API key, validation, bounded page size, request timeouts, safe error mapping and a short in-process cache.
+- Server-side API key, validation, bounded page size, request timeouts, safe error mapping, shared Redis cache and project/per-user quota guards.
 - Dashboard at `/youtube` with loading, error and empty states.
 
 Public Data API counters are not YouTube Studio analytics. The application does not label them as reach, impressions, retention, watch time or revenue. Missing counters remain `null`, not zero.
@@ -35,7 +35,7 @@ Public Data API counters are not YouTube Studio analytics. The application does 
 - Sign-out control.
 - Each protected backend endpoint must scope data to the authenticated user.
 
-The current browser token storage uses localStorage for this MVP. Before production, migrate to secure HttpOnly cookies and add session hardening.
+Browser authentication uses HttpOnly session cookies with a CSRF double-submit token. Production still requires HTTPS, exact-origin CORS, secure cookie configuration, and live end-to-end verification.
 
 ### Owner-authorized YouTube linking
 - Google OAuth authorization-code flow.
@@ -44,10 +44,14 @@ The current browser token storage uses localStorage for this MVP. Before product
 - Encrypted server-side access and refresh tokens using Fernet.
 - User-scoped channel listing and disconnect with a provider-revocation attempt.
 - A connection without a refresh token is explicitly marked `limited_session`.
+- Successful OAuth linking queues an initial analytics sync; the user can still trigger a manual sync if background authorization is unavailable.
 
 This integration is not live-tested until Google OAuth credentials and the exact redirect URI are configured.
 
 ### Statistical engine
+
+- Raw daily views, subscribers gained, and subscribers lost are stored and displayed directly from YouTube Analytics.
+- Custom aggregates, net/cumulative calculations, descriptive statistics, and AI interpretations of YouTube data remain disabled until the project accepts the required YouTube analytics/derived-metrics policy amendment.
 The backend service at `backend/app/services/statistics_service.py` calculates:
 - Average and Median.
 - Sample Standard Deviation and Variance.
@@ -56,7 +60,7 @@ The backend service at `backend/app/services/statistics_service.py` calculates:
 - Public Engagement Rate.
 - Lifetime views-per-day average (not a daily historical time series).
 
-Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical engine is not yet wired into the dashboard.
+Missing values are excluded, zero is retained as a valid observation, and sample size is returned. The statistical service remains available in code, but its API route and UI are gated behind `YOUTUBE_DERIVED_METRICS_APPROVED=true`; do not enable this until the YouTube policy amendment/approval is confirmed.
 
 ## Configure public YouTube Data API
 
@@ -107,14 +111,14 @@ The video limit is constrained to 1–50. Upload retrieval uses `channels.list`,
 
 ### Owner analytics and historical reports
 - `POST /api/v1/youtube/analytics/{connection_id}/sync?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` — manually imports up to 365 days of owner-authorized daily reports and top-video metrics.
-- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns stored daily and monthly views/subscriber changes.
-- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — ranks videos within the exact stored period.
-- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — Average, Median, sample Standard Deviation/Variance, quartiles, IQR, Coefficient of Variation, trimmed average, outliers and Public Engagement Rate over the returned video sample.
+- `GET /api/v1/youtube/analytics/{connection_id}/growth` — returns raw daily views/subscribers gained/lost. Monthly aggregates, net changes and cumulative values are omitted unless the derived-metrics approval flag is enabled.
+- `GET /api/v1/youtube/analytics/{connection_id}/top-videos?start_date=...&end_date=...` — returns the video rows from the exact stored YouTube Analytics report, ordered by the provider's views field.
+- `GET /api/v1/youtube/analytics/{connection_id}/statistics?start_date=...&end_date=...` — disabled with HTTP 403 until the project has accepted the required derived-metrics policy amendment.
 - `GET /api/v1/youtube/analytics/{connection_id}/sync-runs` — sync history and status.
-- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — retrieve a previously generated insight without making an AI call.
-- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — explicitly request an AI narrative grounded in stored metrics.
+- `GET /api/v1/youtube/analytics/{connection_id}/insights?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval.
+- `POST /api/v1/youtube/analytics/{connection_id}/insights/generate?start_date=...&end_date=...` — disabled with HTTP 403 until policy approval; after approval, explicitly user-triggered and budget-limited.
 
-Daily YouTube Analytics reports use Pacific Time. The API stores that timezone with each daily record. Monthly summaries expose reported-day coverage; missing dates are not filled with zeros. Video statistics describe up to the top 50 videos returned for the selected period, not necessarily every video ever uploaded.
+YouTube Analytics daily report dates are defined in Pacific Time (PT), which is UTC-7 or UTC-8 depending on daylight saving time. Analytics processing typically introduces 48–72 hours of latency, so the latest complete report may be several days behind today. NextTake uses the IANA `America/Los_Angeles` zone to calculate report-date defaults, preserves provider-defined dates, and labels the timezone; it does not shift daily dates to the viewer's timezone. Missing dates are not filled with zeros. The Overview displays the latest raw report day and a daily views chart; custom aggregates and video statistics remain disabled until policy approval.
 
 ## Local development
 
@@ -143,24 +147,37 @@ Open `http://localhost:3000/register` to create a user, then visit `/integration
 
 
 ### Optional AI insights
-The analytics page can generate a Gemini narrative only after the user explicitly clicks **Generate AI insight**. Merely opening the dashboard or loading a saved insight never calls the AI provider. The server sends a compact metrics-only fact set, stores the returned insight and source facts, and enforces a maximum of three generated insights per user in 24 hours. Configure `GEMINI_API_KEY` server-side to enable this feature. The AI is not allowed to invent posting times or hashtags when the report does not contain those inputs; those fields are forced to unavailable/empty. Provider usage may incur cost.
+The Gemini-backed YouTube insight implementation is present but intentionally disabled by default. YouTube's current Developer Policies require the API project to accept the applicable analytics/derived-metrics amendment (and any required use-case approval) before creating derived metrics or AI interpretations from YouTube API data. Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until that process is complete. Once approved, the feature is explicitly user-triggered and protected by Redis budgets (default app caps: 1 request/minute and 2/user/day, 20/project/day, resetting at Pacific midnight). The default model is `gemini-3.5-flash-lite`; Google retired `gemini-2.5-flash` on December 1, 2026. These are app-side caps, not a promise of provider free-tier availability; check the active limits for the exact Google AI Studio project before launch.
 
 ## Data freshness, quota and historical limitations
 
-The public Data API cache is process-local, defaults to 10 minutes, and is not a historical store. YouTube Analytics reports are not real-time and commonly lag by 48–72 hours; the manual sync UI defaults its end date to three days ago. Owner analytics are stored in daily and period-specific video tables. Manual sync currently accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled background sync and automatic multi-year backfill are not implemented yet. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
+The public Data API cache is shared through Redis and defaults to 10 minutes; it is not a historical store. A configurable project-wide 8,000-unit safety budget is enforced across API replicas, with per-user public lookup limits (5/minute, 100/day) and manual sync limits (1/minute, 3/day). Gemini-backed calls use `gemini-3.5-flash-lite` by default and have app-side per-user/project caps (1/minute, 2/user/day, 20/project/day), aligned to the provider's Pacific-midnight reset. YouTube Analytics reports are not real-time and commonly lag by 48–72 hours; the manual sync UI defaults its end date to three days ago. Owner analytics are stored in daily and period-specific video tables. Manual sync accepts one 365-day window per request; older history can be backfilled in separate windows. Scheduled sync is implemented as a Celery task with a Celery Beat schedule, but it only runs in production when a worker and exactly one Beat scheduler are actually deployed. Automatic multi-year backfill is not implemented. Growth charts start at the earliest date actually returned and stored from YouTube Analytics; the app does not fabricate points back to channel creation.
 
 YouTube daily/monthly analytics use provider-defined reporting dates and timezone semantics. Preserve the provider timezone and date range when storing and aggregating reports.
 
-## Production gaps
+## MVP launch readiness
 
-- Configure and verify Google OAuth credentials and redirect URIs.
-- Replace localStorage JWT storage with secure HttpOnly cookies.
-- Add Alembic migrations; the current startup `create_all` behavior is for development, not production schema evolution.
-- Add rate limits, abuse controls, sync locks, retry/backoff, audit logs and token-key rotation.
-- Add scheduled ingestion, automatic multi-year backfill, and migration tooling. Manual sync and growth charts are implemented but still need provider-credential testing.
-- Complete Google OAuth verification and review each provider's developer policies.
-- AI insights are opt-in only, require a server-side GEMINI_API_KEY, and are limited to three requests per user per 24 hours. Disclose provider usage/cost before the user clicks Generate.
-- Add full API rate limiting, sync locks, and audit coverage before public launch.
+The current launch plan, five-creator beta protocol, Google verification checklist, privacy/terms drafts, backup/restore runbook, and Docker deployment guide are maintained under `docs/`:
+- `docs/nexttake-mvp-launch-plan.md`
+- `docs/beta-validation.md`
+- `docs/google-api-compliance-checklist.md`
+- `docs/privacy-policy-draft.md`
+- `docs/terms-of-service-draft.md`
+- `docs/backup-restore-runbook.md`
+- `docs/deployment-docker-compose.md`
+
+Production remains blocked until credentials, hosting, legal operator/contact details, Google verification decisions, real-channel E2E tests, and a successful restore drill are completed. A repository change cannot provision cloud infrastructure or perform a restore without the selected provider's credentials and an isolated database.
+
+## Production gaps
+- Provision and verify the production frontend, API, PostgreSQL, Redis, Celery worker and one Celery Beat scheduler.
+- Configure Google OAuth credentials, production redirect URIs, verified branding, and any required scope review.
+- Publish a reviewed Privacy Policy and Terms page, replace all legal/support placeholders, and require recorded user acceptance before API features are enabled.
+- Complete five observed creator sessions and resolve all P0/P1 findings.
+- Verify backup restore into an isolated database and test OAuth encryption-key recovery.
+- Validate provider quotas against live Google Cloud / Gemini project limits; app-side caps are conservative safeguards, not a replacement for provider quotas.
+- Keep `YOUTUBE_DERIVED_METRICS_APPROVED=false` until the YouTube analytics/derived-metrics policy amendment is accepted for the project. Raw daily API values remain available; custom aggregates/statistics and AI insights based on YouTube API data stay disabled until then.
+- Run production E2E, tenant-isolation, revocation, failure-mode, and mobile tests.
+- Configure monitoring, alerting, incident response, and a deletion/revocation workflow.
 
 ## Platform data policy
 

@@ -30,7 +30,7 @@ def auth_headers(client):
     password = "test-password-123"
     client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": password, "full_name": "Smoke Test"},
+        json={"email": email, "password": password, "full_name": "Smoke Test", "accept_privacy_policy": True, "accept_terms": True},
     )
     csrf_response = client.get("/api/v1/auth/csrf")
     csrf = csrf_response.json()["csrf_token"]
@@ -50,6 +50,25 @@ def test_health(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "running" in response.json()["message"]
+
+
+
+
+def test_registration_requires_privacy_policy_acceptance(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"email": "no-consent@example.com", "password": "test-password-123"},
+    )
+    assert response.status_code == 400
+
+
+def test_me_reports_accepted_privacy_policy(client, auth_headers):
+    response = client.get("/api/v1/auth/me", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["privacy_policy_version"] == "2026-12-20-v2"
+    assert response.json()["privacy_policy_accepted_at"] is not None
+    assert response.json()["terms_version"] == "2026-12-20-v2"
+    assert response.json()["terms_accepted_at"] is not None
 
 
 def test_metrics_are_empty_for_a_new_user(client, auth_headers):
@@ -242,7 +261,7 @@ def test_browser_login_uses_httponly_cookie_and_csrf(client):
     password = "cookie-test-password"
     client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": password, "full_name": "Cookie Test"},
+        json={"email": email, "password": password, "full_name": "Cookie Test", "accept_privacy_policy": True, "accept_terms": True},
     )
     csrf_response = client.get("/api/v1/auth/csrf")
     csrf = csrf_response.json()["csrf_token"]

@@ -13,6 +13,7 @@ from app.schemas.schemas import (
     AIMemoryUpdate
 )
 from app.services.ai_service import AIService, VoiceAIService
+from app.core.provider_limits import enforce_gemini_budget
 
 router = APIRouter(prefix="/ai", tags=["AI Copilot & Services"])
 
@@ -23,6 +24,7 @@ async def get_user_memories(user_id: int, db: AsyncSession) -> Dict[str, str]:
 
 @router.post("/generate", response_model=ContentGenerationResponse)
 async def generate_social_content(req: ContentGenerationRequest, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    await enforce_gemini_budget(current_user.id)
     memories = await get_user_memories(current_user.id, db)
     return await AIService.generate_content(req, memories)
 
@@ -60,6 +62,7 @@ async def chat_with_assistant(payload: Dict[str, Any], current_user: User = Depe
     if not query:
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
         
+    await enforce_gemini_budget(current_user.id)
     memories = await get_user_memories(current_user.id, db)
     chat_history = payload.get("history", []) # List of messages: [{"role": "user", "content": "..."}]
     

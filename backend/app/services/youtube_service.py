@@ -1,10 +1,16 @@
 """Read-only YouTube Data API v3 client for public channel data."""
 from __future__ import annotations
 
+import json
 import re
 import time
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 import httpx
 from fastapi import HTTPException
@@ -17,7 +23,18 @@ CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 _CACHE: dict[str, tuple[float, Any]] = {}
 
 
-def _cache_get(key: str) -> Any | None:
+async def _cache_get(key: str) -> Any | None:
+    try:
+        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
+        try:
+            cached = await client.get(f"nexttake:youtube:cache:{key}")
+            if cached is not None:
+                return json.loads(cached)
+        finally:
+            await client.aclose()
+    except (RedisError, ValueError):
+        if settings.APP_ENV.lower() == "production":
+            raise HTTPException(status_code=503, detail="Shared YouTube cache is unavailable. Please retry shortly.")
     item = _CACHE.get(key)
     if not item:
         return None
@@ -28,10 +45,47 @@ def _cache_get(key: str) -> Any | None:
     return value
 
 
-def _cache_set(key: str, value: Any) -> None:
-    # Public API data is cached briefly to avoid repeated quota consumption.
+async def _cache_set(key: str, value: Any) -> None:
     ttl = max(30, min(int(settings.YOUTUBE_CACHE_TTL_SECONDS), 3600))
-    _CACHE[key] = (time.monotonic() + ttl, value)
+    try:
+        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
+        try:
+            await client.setex(f"nexttake:youtube:cache:{key}", ttl, json.dumps(value, separators=(",", ":")))
+        finally:
+            await client.aclose()
+    except (RedisError, TypeError, ValueError):
+        if settings.APP_ENV.lower() == "production":
+            raise HTTPException(status_code=503, detail="Shared YouTube cache is unavailable. Please retry shortly.")
+        _CACHE[key] = (time.monotonic() + ttl, value)
+
+
+async def consume_youtube_data_api_quota(method: str) -> None:
+    """Conservatively cap this project's daily YouTube Data API units across replicas."""
+    budget = max(1, int(settings.YOUTUBE_DAILY_QUOTA_BUDGET))
+    cost = 100 if method == "search" else 1
+    now = datetime.now(ZoneInfo("America/Los_Angeles"))
+    reset = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ttl = max(60, int((reset - now).total_seconds()) + 60)
+    key = f"nexttake:youtube:quota:{now.date().isoformat()}"
+    try:
+        client = Redis.from_url(settings.REDIS_URL, decode_responses=True, socket_timeout=1, socket_connect_timeout=1)
+        try:
+            async with client.pipeline(transaction=True) as pipe:
+                pipe.incrby(key, cost)
+                pipe.expire(key, ttl)
+                count, _ = await pipe.execute()
+        finally:
+            await client.aclose()
+    except RedisError as exc:
+        if settings.APP_ENV.lower() == "production":
+            raise HTTPException(status_code=503, detail="YouTube quota protection is unavailable. Please retry shortly.") from exc
+        return
+    if int(count) > budget:
+        raise HTTPException(
+            status_code=429,
+            detail="NextTake has reached its configured daily YouTube API safety budget. Please retry after the quota reset.",
+            headers={"Retry-After": str(ttl)},
+        )
 
 
 def validate_channel_identifier(value: str) -> tuple[str, str]:
@@ -63,6 +117,7 @@ async def _youtube_get(client: httpx.AsyncClient, method: str, **params: Any) ->
             status_code=503,
             detail="YouTube integration is not configured. Set YOUTUBE_API_KEY on the backend.",
         )
+    await consume_youtube_data_api_quota(method)
     try:
         response = await client.get(
             f"{API_BASE}/{method}",
@@ -140,7 +195,7 @@ def normalize_video(item: dict[str, Any]) -> dict[str, Any]:
 async def get_channel(identifier: str) -> dict[str, Any]:
     kind, value = validate_channel_identifier(identifier)
     cache_key = f"channel:{kind}:{value.lower()}"
-    cached = _cache_get(cache_key)
+    cached = await _cache_get(cache_key)
     if cached is not None:
         return cached
 
@@ -156,7 +211,7 @@ async def get_channel(identifier: str) -> dict[str, Any]:
     if not items:
         raise HTTPException(status_code=404, detail="YouTube channel was not found.")
     result = normalize_channel(items[0])
-    _cache_set(cache_key, result)
+    await _cache_set(cache_key, result)
     return result
 
 
@@ -167,7 +222,7 @@ async def get_channel_videos(channel_id: str, limit: int = 10) -> dict[str, Any]
         raise HTTPException(status_code=422, detail="Limit must be between 1 and 50.")
 
     cache_key = f"videos:{channel_id}:{limit}"
-    cached = _cache_get(cache_key)
+    cached = await _cache_get(cache_key)
     if cached is not None:
         return cached
 
@@ -181,7 +236,7 @@ async def get_channel_videos(channel_id: str, limit: int = 10) -> dict[str, Any]
         uploads_id = ((channel_items[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
         if not uploads_id:
             result = {"channel_id": channel_id, "videos": [], "retrieved_at": time.time()}
-            _cache_set(cache_key, result)
+            await _cache_set(cache_key, result)
             return result
 
         playlist_payload = await _youtube_get(
@@ -208,5 +263,5 @@ async def get_channel_videos(channel_id: str, limit: int = 10) -> dict[str, Any]
             videos = [normalize_video(item) for item in video_payload.get("items", [])]
 
     result = {"channel_id": channel_id, "videos": videos, "retrieved_at": time.time()}
-    _cache_set(cache_key, result)
+    await _cache_set(cache_key, result)
     return result

@@ -22,7 +22,7 @@ from app.models.models import (
     SecurityAuditEvent,
 )
 
-app = FastAPI(title="AI Dashboard API", version="0.3.0")
+app = FastAPI(title="NextTake API", version="0.3.0")
 app.add_middleware(RedisRateLimitMiddleware)
 
 # Never use a wildcard origin with credentialed requests. Configure the exact
@@ -53,4 +53,9 @@ app.include_router(youtube_analytics.router, prefix="/api/v1")
 
 @app.get("/")
 async def root():
-    return {"message": "AI Dashboard API is running", "version": "0.3.0"}
+    return {"message": "NextTake API is running", "version": "0.3.0"}
+
+
+@app.get("/api/v1/health")
+async def api_health():
+    return {"status": "ok", "service": "nexttake-api", "version": "0.3.0"}
